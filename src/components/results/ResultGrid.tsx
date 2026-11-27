@@ -187,7 +187,7 @@ export default function ResultGrid({
 }: ResultGridProps) {
   const [sort, setSort] = useState<{ index: number; direction: 'asc' | 'desc' } | null>(null)
   const [active, setActive] = useState<{ row: number; col: number } | null>(null)
-  const [frame, setFrame] = useState<{ left: number; top: number; width: number; height: number } | null>(null)
+  const [frames, setFrames] = useState<{ left: number; top: number; width: number; height: number }[]>([])
   const [frameDragging, setFrameDragging] = useState(false)
   const draggingRef = useRef(false)
   const draggedRef = useRef(false)
@@ -658,15 +658,53 @@ export default function ResultGrid({
 
   useLayoutEffect(() => {
     const measure = () => {
-      const next = hasNonContiguousRows ? null : frameRect(bounds, tableRef.current)
-      setFrame((current) => {
-        if (!next) return current === null ? current : null
+      const table = tableRef.current
+      let next: { left: number; top: number; width: number; height: number }[] = []
+      if (bounds && table) {
+        if (selectedRowSet) {
+          let runStart: number | null = null
+          let runEnd: number | null = null
+          const pushRun = () => {
+            if (runStart === null || runEnd === null) return
+            const rect = frameRect(
+              {
+                rowStart: runStart,
+                rowEnd: runEnd,
+                colStart: bounds.colStart,
+                colEnd: bounds.colEnd,
+              },
+              table,
+            )
+            if (rect) next.push(rect)
+            runStart = null
+            runEnd = null
+          }
+          for (let i = 0; i < visibleRows.length; i += 1) {
+            const orig = visibleRows[i].origIndex
+            if (selectedRowSet.has(orig)) {
+              if (runStart === null) runStart = orig
+              runEnd = orig
+            } else {
+              pushRun()
+            }
+          }
+          pushRun()
+        } else {
+          const rect = frameRect(bounds, table)
+          if (rect) next = [rect]
+        }
+      }
+
+      setFrames((current) => {
         if (
-          current &&
-          current.left === next.left &&
-          current.top === next.top &&
-          current.width === next.width &&
-          current.height === next.height
+          current.length === next.length &&
+          current.every(
+            (item, idx) =>
+              item.left === next[idx].left &&
+              item.top === next[idx].top &&
+              item.width === next[idx].width &&
+              item.height === next[idx].height,
+          )
         ) {
           return current
         }
@@ -680,7 +718,7 @@ export default function ResultGrid({
     const observer = new ResizeObserver(measure)
     observer.observe(table)
     return () => observer.disconnect()
-  }, [bounds, hasNonContiguousRows, rows, sort, visibleRows])
+  }, [bounds, rows, selectedRowSet, sort, visibleRows])
 
   if (rows.length === 0 && columns.length === 0) {
     return (
@@ -886,22 +924,25 @@ export default function ResultGrid({
           </tbody>
         </table>
 
-        {frame ? (
+        {frames.map((box, index) => (
           <div
+            key={index}
             className="pointer-events-none absolute z-[5] border-2 border-accent"
-            style={{ left: frame.left, top: frame.top, width: frame.width, height: frame.height }}
+            style={{ left: box.left, top: box.top, width: box.width, height: box.height }}
           >
-            {FRAME_HANDLES.map((handle) => (
-              <span
-                key={handle.id}
-                onMouseDown={(event) => startFrameDrag(event, handle.id)}
-                className={`absolute h-2 w-2 rounded-[2px] border border-accent bg-elevated ${handle.className} ${
-                  frameDragging ? 'pointer-events-none' : 'pointer-events-auto'
-                }`}
-              />
-            ))}
+            {frames.length === 1 && !hasNonContiguousRows
+              ? FRAME_HANDLES.map((handle) => (
+                  <span
+                    key={handle.id}
+                    onMouseDown={(event) => startFrameDrag(event, handle.id)}
+                    className={`absolute h-2 w-2 rounded-[2px] border border-accent bg-elevated ${handle.className} ${
+                      frameDragging ? 'pointer-events-none' : 'pointer-events-auto'
+                    }`}
+                  />
+                ))
+              : null}
           </div>
-        ) : null}
+        ))}
       </div>
 
       {orderedRows.length > RENDER_LIMIT ? (
