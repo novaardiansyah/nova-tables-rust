@@ -982,14 +982,12 @@ function Cell({
   const rawText = String(value)
   const isDate = isDateTimeString(rawText) || DATE_RE.test(rawText)
   const text = isDate ? formatDateTime(rawText, timezone, systemTimezone) : rawText
-  const isLong = text.length > 64
 
   return (
     <span
       className={`inline-block max-w-[420px] truncate align-bottom ${
         isDate ? 'text-info' : 'text-text'
       }`}
-      title={isLong ? text : undefined}
     >
       {text}
     </span>
