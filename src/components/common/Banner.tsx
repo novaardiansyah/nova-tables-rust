@@ -57,7 +57,7 @@ export default function Banner({ type = 'info', message, onDismiss }: BannerProp
     >
       <div className="flex items-start gap-2.5">
         <Icon name={style.icon} size={14} className={`mt-0.5 shrink-0 ${style.iconClass}`} />
-        <p className="flex-1 select-text leading-[calc(var(--app-text-12)+8px)] text-[length:var(--app-text-12)]">{message}</p>
+        <p className="min-w-0 flex-1 select-text break-words [overflow-wrap:anywhere] leading-[calc(var(--app-text-12)+8px)] text-[length:var(--app-text-12)]">{message}</p>
         <button
           type="button"
           onClick={handleCopy}
