@@ -18,7 +18,7 @@ export interface ErdRelationLineProps {
   viewOnly?: boolean
 }
 
-export default function ErdRelationLine({
+function ErdRelationLine({
   relation,
   sourcePos,
   targetPos,
@@ -174,3 +174,5 @@ export default function ErdRelationLine({
     </g>
   )
 }
+
+export default React.memo(ErdRelationLine)

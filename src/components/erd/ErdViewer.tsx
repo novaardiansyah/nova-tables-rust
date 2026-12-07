@@ -53,7 +53,11 @@ export default function ErdViewer({
   const [depth, setDepth] = useState<number>(initialDepth)
 
   const [zoom, setZoom] = useState<number>(1)
-  const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
+  const panRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 })
+  const zoomRef = useRef<number>(1)
+  zoomRef.current = zoom
+  const transformContainerRef = useRef<HTMLDivElement | null>(null)
+  const panRafRef = useRef<number | null>(null)
   const [search, setSearch] = useState('')
   const [hoveredRelation, setHoveredRelation] = useState<ErdRelation | null>(null)
   const [hoveredTableKey, setHoveredTableKey] = useState<string | null>(null)
@@ -113,6 +117,32 @@ export default function ErdViewer({
     void loadData()
   }, [loadData])
 
+  const applyPanTransform = useCallback(() => {
+    if (panRafRef.current !== null) return
+    panRafRef.current = requestAnimationFrame(() => {
+      panRafRef.current = null
+      if (transformContainerRef.current) {
+        transformContainerRef.current.style.transform = `translate3d(${panRef.current.x}px, ${panRef.current.y}px, 0) scale(${zoomRef.current})`
+      }
+    })
+  }, [])
+
+  const setPanDirect = useCallback(
+    (next: { x: number; y: number }) => {
+      panRef.current = next
+      applyPanTransform()
+    },
+    [applyPanTransform],
+  )
+
+  useEffect(() => {
+    return () => {
+      if (panRafRef.current !== null) {
+        cancelAnimationFrame(panRafRef.current)
+      }
+    }
+  }, [])
+
   const handlePointerDownCanvas = (e: React.MouseEvent) => {
     if (e.button !== 0) return
     if ((e.target as HTMLElement).closest('.erd-node') || (e.target as HTMLElement).closest('button')) {
@@ -120,14 +150,14 @@ export default function ErdViewer({
     }
     isDraggingCanvasRef.current = true
     dragStartRef.current = { x: e.clientX, y: e.clientY }
-    panStartRef.current = { ...pan }
+    panStartRef.current = { ...panRef.current }
   }
 
   const handlePointerMove = (e: React.MouseEvent) => {
     if (isDraggingCanvasRef.current) {
       const dx = e.clientX - dragStartRef.current.x
       const dy = e.clientY - dragStartRef.current.y
-      setPan({
+      setPanDirect({
         x: panStartRef.current.x + dx,
         y: panStartRef.current.y + dy,
       })
@@ -146,7 +176,7 @@ export default function ErdViewer({
       if (isDraggingCanvasRef.current) {
         const dx = e.clientX - dragStartRef.current.x
         const dy = e.clientY - dragStartRef.current.y
-        setPan({
+        setPanDirect({
           x: panStartRef.current.x + dx,
           y: panStartRef.current.y + dy,
         })
@@ -199,7 +229,7 @@ export default function ErdViewer({
       window.removeEventListener('mousemove', handleGlobalMouseMove)
       window.removeEventListener('mouseup', handleGlobalMouseUp)
     }
-  }, [zoom])
+  }, [setPanDirect, zoom])
 
   const handleTableDragStart = (e: React.MouseEvent, tableKey: string) => {
     if (viewOnly) return
@@ -238,21 +268,29 @@ export default function ErdViewer({
   }
 
   const handleWheel = (e: React.WheelEvent) => {
+    const modeScale = e.deltaMode === 1 ? 18 : e.deltaMode === 2 ? 400 : 1
+    const rawDx = e.deltaX * modeScale
+    const rawDy = e.deltaY * modeScale
+
     if (e.ctrlKey || e.metaKey) {
       e.preventDefault()
-      const delta = e.deltaY < 0 ? 0.1 : -0.1
+      const delta = rawDy < 0 ? 0.1 : -0.1
       setZoom((z) => Math.min(2.0, Math.max(0.25, Number((z + delta).toFixed(2)))))
     } else {
-      setPan((p) => ({
-        x: p.x - e.deltaX,
-        y: p.y - e.deltaY,
-      }))
+      const useHorizontalShift = e.shiftKey && (rawDx === 0 || Math.abs(rawDy) > Math.abs(rawDx))
+      const dx = useHorizontalShift ? rawDy : rawDx
+      const dy = useHorizontalShift ? 0 : rawDy
+      setPanDirect({
+        x: panRef.current.x - dx,
+        y: panRef.current.y - dy,
+      })
     }
   }
 
   const handleResetView = () => {
     setZoom(1)
-    setPan({ x: 0, y: 0 })
+    zoomRef.current = 1
+    setPanDirect({ x: 0, y: 0 })
   }
 
   const handleAutoArrange = () => {
@@ -286,8 +324,10 @@ export default function ErdViewer({
     const contentHeight = Math.max(100, maxY - minY + 120)
 
     const nextZoom = Math.min(1.2, Math.max(0.3, Math.min(canvasWidth / contentWidth, canvasHeight / contentHeight)))
-    setZoom(Number(nextZoom.toFixed(2)))
-    setPan({
+    const roundedZoom = Number(nextZoom.toFixed(2))
+    setZoom(roundedZoom)
+    zoomRef.current = roundedZoom
+    setPanDirect({
       x: (canvasWidth - contentWidth * nextZoom) / 2 - minX * nextZoom + 60 * nextZoom,
       y: (canvasHeight - contentHeight * nextZoom) / 2 - minY * nextZoom + 60 * nextZoom,
     })
@@ -617,9 +657,11 @@ export default function ErdViewer({
           </div>
         ) : (
           <div
+            ref={transformContainerRef}
             style={{
-              transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
+              transform: `translate3d(${panRef.current.x}px, ${panRef.current.y}px, 0) scale(${zoom})`,
               transformOrigin: '0 0',
+              willChange: 'transform',
             }}
             className="absolute inset-0 pointer-events-none"
           >

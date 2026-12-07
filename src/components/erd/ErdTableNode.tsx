@@ -18,7 +18,7 @@ export interface ErdTableNodeProps {
   viewOnly?: boolean
 }
 
-export default function ErdTableNode({
+function ErdTableNode({
   table,
   position,
   dimension,
@@ -203,3 +203,5 @@ export default function ErdTableNode({
     </div>
   )
 }
+
+export default React.memo(ErdTableNode)
