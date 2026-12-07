@@ -81,25 +81,25 @@ export default function IndexConstraintEditor({
   }, [foreignKeys, fkSearch])
 
   const fkSearchInput = (
-    <div className="flex h-9 w-56 items-center gap-2 rounded-md border border-line-strong bg-base px-2.5 focus-within:border-accent/70 focus-within:ring-2 focus-within:ring-accent/20">
-      <Icon name="search" size={13} className="shrink-0 text-text-faint" />
+    <div className="flex w-52 items-center gap-1.5 rounded-md border border-line bg-base px-2 py-[5px] focus-within:border-accent/70 focus-within:ring-2 focus-within:ring-accent/20">
+      <Icon name="search" size={12} className="shrink-0 text-text-faint" />
       <input
         type="text"
         value={fkSearch}
         onChange={(event) => setFkSearch(event.target.value)}
         placeholder="Search foreign keys…"
         aria-label="Search foreign keys"
-        className="w-full min-w-0 bg-transparent text-[length:var(--app-text-13)] text-text placeholder:text-text-muted outline-none"
+        className="w-full min-w-0 bg-transparent text-[length:var(--app-text-12)] text-text placeholder:text-text-muted outline-none"
       />
       {fkSearch ? (
         <button
           type="button"
-          className="icon-btn h-3.5 w-3.5 text-text-faint hover:text-text"
+          className="icon-btn h-4 w-4 text-text-faint hover:text-text"
           title="Clear search"
           aria-label="Clear search"
           onClick={() => setFkSearch('')}
         >
-          <Icon name="x" size={10} />
+          <Icon name="x" size={11} />
         </button>
       ) : null}
     </div>
