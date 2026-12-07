@@ -10,7 +10,7 @@ export interface TablePosition {
 }
 
 export function erdRelationKey(rel: ErdRelation): string {
-  return `${rel.name || 'rel'}-${rel.sourceTable}-${rel.targetTable}-${rel.sourceColumn}`
+  return `${rel.name || 'rel'}-${rel.sourceSchema}.${rel.sourceTable}.${rel.sourceColumn}-${rel.targetSchema}.${rel.targetTable}.${rel.targetColumn}`
 }
 
 export interface RelationPathResult {

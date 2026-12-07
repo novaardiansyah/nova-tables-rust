@@ -1,5 +1,5 @@
 import { api } from '@/api'
-import { ErdTable, ErdRelation, computeRelationPath } from './erdTypes'
+import { ErdTable, ErdRelation, computeRelationPath, erdRelationKey } from './erdTypes'
 
 const CARD_HEADER_HEIGHT = 34
 const CARD_ROW_HEIGHT = 26
@@ -125,7 +125,7 @@ export async function exportDiagramToPng(
   }
 
   for (const rel of relations) {
-    const relKey = `${rel.name || 'rel'}-${rel.sourceTable}-${rel.targetTable}-${rel.sourceColumn}`
+    const relKey = erdRelationKey(rel)
     const offset = relationOffsets[relKey]
     if (offset) {
       const sKey = `${rel.sourceSchema}.${rel.sourceTable}`
@@ -202,7 +202,7 @@ export async function exportDiagramToPng(
 
     const sWidth = resolvedDimensions[sKey]?.width ?? 260
     const tWidth = resolvedDimensions[tKey]?.width ?? 260
-    const relKey = `${rel.name || 'rel'}-${rel.sourceTable}-${rel.targetTable}-${rel.sourceColumn}`
+    const relKey = erdRelationKey(rel)
     const offset = relationOffsets[relKey]
 
     const isSelf =

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '@/api'
 import ContextMenu, { ContextMenuItem } from '@/components/common/ContextMenu'
 import Icon from '@/components/common/Icon'
@@ -98,15 +98,7 @@ export default function ErdViewer({
         setRelations(nextRelations)
         const initialPos = computeInitialPositions(nextTables, nextRelations)
         setPositions(initialPos)
-        if (firstLoadRef.current) {
-          firstLoadRef.current = false
-          if (nextTables.length > 5) {
-            const hiddenKeys = new Set(
-              nextTables.slice(5).map((table) => `${table.schema}.${table.name}`),
-            )
-            setHiddenTableKeys(hiddenKeys)
-          }
-        }
+        firstLoadRef.current = false
       } else {
         setError('Failed to load ERD metadata.')
       }
@@ -415,7 +407,16 @@ export default function ErdViewer({
             existingTableKeys.has(`${rel.targetSchema}.${rel.targetTable}`),
         )
         setTables((prev) => [...prev, ...newTables])
-        setRelations((prev) => [...prev, ...newRelations])
+        setRelations((prev) => {
+          const seen = new Set(prev.map(erdRelationKey))
+          const uniqueNew = newRelations.filter((rel) => {
+            const key = erdRelationKey(rel)
+            if (seen.has(key)) return false
+            seen.add(key)
+            return true
+          })
+          return [...prev, ...uniqueNew]
+        })
         // Compute fresh positions preserving existing positions for old tables
         const freshLayout = computeInitialPositions(
           [...tables, ...newTables],
@@ -437,6 +438,14 @@ export default function ErdViewer({
       setLoading(false)
     }
   }
+
+  const tableByLowerKey = useMemo(() => {
+    const map = new Map<string, ErdTable>()
+    for (const table of tables) {
+      map.set(`${table.schema.toLowerCase()}.${table.name.toLowerCase()}`, table)
+    }
+    return map
+  }, [tables])
 
   const handleOpenAddTablePanel = () => {
     setTableManagement((prev) => (prev ? null : { x: 0, y: 0 }))
@@ -626,54 +635,50 @@ export default function ErdViewer({
               <rect width="20000" height="20000" x="-10000" y="-10000" fill="url(#erd-grid)" />
 
               <g className="pointer-events-auto">
-                {relations
-                  .filter(
-                    (rel) =>
-                      !hiddenTableKeys.has(`${rel.sourceSchema}.${rel.sourceTable}`) &&
-                      !hiddenTableKeys.has(`${rel.targetSchema}.${rel.targetTable}`),
+                {relations.map((rel) => {
+                  const sTable = tableByLowerKey.get(`${rel.sourceSchema.toLowerCase()}.${rel.sourceTable.toLowerCase()}`)
+                  const tTable = tableByLowerKey.get(`${rel.targetSchema.toLowerCase()}.${rel.targetTable.toLowerCase()}`)
+                  const sKey = sTable ? `${sTable.schema}.${sTable.name}` : `${rel.sourceSchema}.${rel.sourceTable}`
+                  const tKey = tTable ? `${tTable.schema}.${tTable.name}` : `${rel.targetSchema}.${rel.targetTable}`
+                  if (hiddenTableKeys.has(sKey) || hiddenTableKeys.has(tKey)) return null
+
+                  const sPos = positions[sKey]
+                  const tPos = positions[tKey]
+                  if (!sPos || !tPos) return null
+
+                  const sColIndex = sTable?.columns.findIndex((c: { name: string }) => c.name.toLowerCase() === rel.sourceColumn.toLowerCase()) ?? 0
+                  const tColIndex = tTable?.columns.findIndex((c: { name: string }) => c.name.toLowerCase() === rel.targetColumn.toLowerCase()) ?? 0
+
+                  const sWidth = cardDimensions[sKey]?.width ?? 260
+                  const tWidth = cardDimensions[tKey]?.width ?? 260
+                  const relKey = erdRelationKey(rel)
+                  const offset = relationOffsets[relKey]
+
+                  const isRelHovered = hoveredRelation ? erdRelationKey(hoveredRelation) === relKey : false
+                  const isTableHovered = hoveredTableKey === sKey || hoveredTableKey === tKey
+                  const isHighlighted = isRelHovered || isTableHovered
+                  const isDimmed = Boolean((hoveredRelation && !isRelHovered) || (hoveredTableKey && !isTableHovered))
+
+                  return (
+                    <ErdRelationLine
+                      key={relKey}
+                      relation={rel}
+                      sourcePos={sPos}
+                      targetPos={tPos}
+                      sourceWidth={sWidth}
+                      targetWidth={tWidth}
+                      sourceColIndex={sColIndex >= 0 ? sColIndex : 0}
+                      targetColIndex={tColIndex >= 0 ? tColIndex : 0}
+                      offset={offset}
+                      isHighlighted={isHighlighted}
+                      isDimmed={isDimmed}
+                      onMouseEnter={() => setHoveredRelation(rel)}
+                      onMouseLeave={() => setHoveredRelation(null)}
+                      onDragStart={handleRelationDragStart}
+                      viewOnly={viewOnly}
+                    />
                   )
-                  .map((rel) => {
-                    const sKey = `${rel.sourceSchema}.${rel.sourceTable}`
-                    const tKey = `${rel.targetSchema}.${rel.targetTable}`
-                    const sPos = positions[sKey]
-                    const tPos = positions[tKey]
-                    if (!sPos || !tPos) return null
-
-                    const sTable = tables.find((t) => `${t.schema}.${t.name}` === sKey)
-                    const tTable = tables.find((t) => `${t.schema}.${t.name}` === tKey)
-                    const sColIndex = sTable?.columns.findIndex((c: { name: string }) => c.name.toLowerCase() === rel.sourceColumn.toLowerCase()) ?? 0
-                    const tColIndex = tTable?.columns.findIndex((c: { name: string }) => c.name.toLowerCase() === rel.targetColumn.toLowerCase()) ?? 0
-
-                    const sWidth = cardDimensions[sKey]?.width ?? 260
-                    const tWidth = cardDimensions[tKey]?.width ?? 260
-                    const relKey = erdRelationKey(rel)
-                    const offset = relationOffsets[relKey]
-
-                    const isRelHovered = hoveredRelation?.name === rel.name
-                    const isTableHovered = hoveredTableKey === sKey || hoveredTableKey === tKey
-                    const isHighlighted = isRelHovered || isTableHovered
-                    const isDimmed = Boolean((hoveredRelation && !isRelHovered) || (hoveredTableKey && !isTableHovered))
-
-                    return (
-                      <ErdRelationLine
-                        key={relKey}
-                        relation={rel}
-                        sourcePos={sPos}
-                        targetPos={tPos}
-                        sourceWidth={sWidth}
-                        targetWidth={tWidth}
-                        sourceColIndex={sColIndex >= 0 ? sColIndex : 0}
-                        targetColIndex={tColIndex >= 0 ? tColIndex : 0}
-                        offset={offset}
-                        isHighlighted={isHighlighted}
-                        isDimmed={isDimmed}
-                        onMouseEnter={() => setHoveredRelation(rel)}
-                        onMouseLeave={() => setHoveredRelation(null)}
-                        onDragStart={handleRelationDragStart}
-                        viewOnly={viewOnly}
-                      />
-                    )
-                  })}
+                })}
               </g>
             </svg>
 

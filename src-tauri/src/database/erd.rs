@@ -361,6 +361,7 @@ pub async fn mysql_erd(
   if db.is_empty() {
     return Ok(json!({ "ok": true, "tables": [], "relations": [] }));
   }
+  let escaped_db = db.replace('\'', "''");
 
   let fk_query = format!(
     "SELECT
@@ -377,7 +378,7 @@ pub async fn mysql_erd(
       ON c.TABLE_SCHEMA = k.TABLE_SCHEMA
      AND c.TABLE_NAME = k.TABLE_NAME
      AND c.COLUMN_NAME = k.COLUMN_NAME
-    WHERE k.TABLE_SCHEMA = '{db}'
+    WHERE k.TABLE_SCHEMA = '{escaped_db}'
       AND k.REFERENCED_TABLE_NAME IS NOT NULL
     ORDER BY k.CONSTRAINT_NAME, k.ORDINAL_POSITION"
   );
@@ -418,7 +419,7 @@ pub async fn mysql_erd(
         CASE WHEN c.COLUMN_KEY = 'PRI' THEN 1 ELSE 0 END AS is_primary_key,
         CASE WHEN c.COLUMN_KEY = 'UNI' THEN 1 ELSE 0 END AS is_unique
     FROM information_schema.COLUMNS c
-    WHERE c.TABLE_SCHEMA = '{db}'
+    WHERE c.TABLE_SCHEMA = '{escaped_db}'
     ORDER BY c.TABLE_SCHEMA, c.TABLE_NAME, c.ORDINAL_POSITION"
   );
 
