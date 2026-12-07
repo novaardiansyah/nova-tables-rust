@@ -175,8 +175,8 @@ export function computeInitialPositions(
   if (tables.length === 0) return positions
 
   const cardWidth = 260
-  const horizontalGap = 120
-  const verticalGap = 70
+  const horizontalGap = 150
+  const verticalGap = 100
 
   const cols = Math.max(1, Math.min(4, Math.ceil(Math.sqrt(tables.length * 1.4))))
   const colY: number[] = Array(cols).fill(60)
@@ -191,7 +191,7 @@ export function computeInitialPositions(
       }
     }
 
-    const estimatedHeight = 36 + table.columns.length * 27 + 10
+    const estimatedHeight = 40 + table.columns.length * 30 + 16
 
     positions[key] = { x: colX[targetCol], y: colY[targetCol] }
     colY[targetCol] += estimatedHeight + verticalGap

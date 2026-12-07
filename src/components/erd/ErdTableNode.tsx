@@ -127,7 +127,16 @@ function ErdTableNode({
       <div
         className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain divide-y divide-line/40 py-0.5"
         style={{ maxHeight: cardHeight ? `${cardHeight - 32}px` : undefined }}
-        onWheel={(e) => e.stopPropagation()}
+        onWheel={(e) => {
+          if (e.ctrlKey || e.metaKey || e.shiftKey) return
+          const el = e.currentTarget
+          if (el.scrollHeight <= el.clientHeight) return
+          const canScrollUp = e.deltaY < 0 && el.scrollTop > 0
+          const canScrollDown = e.deltaY > 0 && el.scrollTop + el.clientHeight < el.scrollHeight - 1
+          if (canScrollUp || canScrollDown) {
+            e.stopPropagation()
+          }
+        }}
         onMouseDown={(e) => e.stopPropagation()}
       >
         {table.columns.map((col) => {
