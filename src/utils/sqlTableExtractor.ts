@@ -65,6 +65,9 @@ export function extractTablesFromSql(sql: string): ExtractedTable[] {
     })
   }
 
+  const identPart = '(?:\\[[^\\]]+\\]|`[^`]+`|"[^"]+"|[A-Za-z0-9_$@#]+)'
+  const qualifiedIdentRegex = new RegExp(`^(${identPart}(?:\\s*\\.\\s*${identPart})?)`, 'i')
+
   const fromRegex = /\bFROM\s+([^;]+?)(?=\s+\b(?:WHERE|GROUP|HAVING|ORDER|LIMIT|OFFSET|UNION|WINDOW|FOR|FETCH|JOIN|INNER|LEFT|RIGHT|FULL|CROSS|STRAIGHT_JOIN|NATURAL)\b|[;)]|$)/gi
   let match: RegExpExecArray | null
 
@@ -73,14 +76,17 @@ export function extractTablesFromSql(sql: string): ExtractedTable[] {
     for (const item of list) {
       const token = item.trim()
       if (!token || token.startsWith('(')) continue
-      const tableMatch = token.match(/^([`"\[]?[A-Za-z0-9_$@#]+[`"\]]?(?:\.[`"\[]?[A-Za-z0-9_$@#]+[`"\]]?)?)/i)
+      const tableMatch = token.match(qualifiedIdentRegex)
       if (tableMatch) {
         addTable(tableMatch[1])
       }
     }
   }
 
-  const joinRegex = /\b(?:JOIN|INNER\s+JOIN|LEFT\s+JOIN|RIGHT\s+JOIN|FULL\s+JOIN|CROSS\s+JOIN|LEFT\s+OUTER\s+JOIN|RIGHT\s+OUTER\s+JOIN|FULL\s+OUTER\s+JOIN|NATURAL\s+JOIN|STRAIGHT_JOIN)\s+([`"\[]?[A-Za-z0-9_$@#]+[`"\]]?(?:\.[`"\[]?[A-Za-z0-9_$@#]+[`"\]]?)?)/gi
+  const joinRegex = new RegExp(
+    `\\b(?:JOIN|INNER\\s+JOIN|LEFT\\s+JOIN|RIGHT\\s+JOIN|FULL\\s+JOIN|CROSS\\s+JOIN|LEFT\\s+OUTER\\s+JOIN|RIGHT\\s+OUTER\\s+JOIN|FULL\\s+OUTER\\s+JOIN|NATURAL\\s+JOIN|STRAIGHT_JOIN)\\s+(${identPart}(?:\\s*\\.\\s*${identPart})?)`,
+    'gi',
+  )
   while ((match = joinRegex.exec(cleanSql)) !== null) {
     addTable(match[1])
   }

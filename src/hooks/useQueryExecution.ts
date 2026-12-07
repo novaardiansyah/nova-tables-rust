@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
 import { api } from '@/api'
 import { SessionTab, SessionData, browseSql } from '@/utils/sessionHelpers'
+import { extractTablesFromSql } from '@/utils/sqlTableExtractor'
 import { executionGuard, ExecutionModeId } from '@/queryModes'
 import { parseExecutionPlan, parseShowPlanXml } from '@/planParser'
 import { FilterCondition, buildFilterWhere, buildFilteredSql } from '@/filters'
@@ -74,10 +75,9 @@ export function useQueryExecution({
     return resultSets[tab.activeSet ?? 0] ?? null
   }
 
-  const describeEditSource = useCallback(async (connectionId: string, database: string, sql: string, tables: any[], driverType?: string | null) => {
+  const describeResultColumns = useCallback(async (connectionId: string, database: string, sql: string) => {
     try {
-      const columns = await api.describeResult(connectionId, database, sql)
-      return buildQueryEditSource({ sql, columns, tables, driverType })
+      return await api.describeResult(connectionId, database, sql)
     } catch {
       return null
     }
@@ -133,7 +133,7 @@ export function useQueryExecution({
           ? buildEditSource(inferredTable, sql, current.connection?.driverType)
           : null
       }
-      if (!source && !inferredTable) {
+      if (!source && !inferredTable && !browseTable) {
         patch.relations = []
       }
       const requestId = (editSourceRequestsRef.current[tabId] ?? 0) + 1
@@ -218,39 +218,154 @@ export function useQueryExecution({
             })
             .catch(() => {})
         }
-        if (inferredTable) {
-          void api
-            .tableRelations(
-              current.connectionId,
-              current.activeDatabase,
-              inferredTable.schema,
-              inferredTable.name,
-            )
-            .then((relations) => {
-              if (editSourceRequestsRef.current[tabId] !== requestId) return
-              updateTab(current.connectionId, tabId, { relations })
-            })
-            .catch(() => {})
+        const activeDb = current.activeDatabase
+        const sessionTables: Array<{ schema: string; name: string; primaryKey?: string[] | null; identityColumns?: string[] | null }> =
+          current.tables?.tables ?? []
+        const defaultSchema = driverType === 'mysql' ? activeDb : 'dbo'
+        const candidateTables = new Map<string, { schema: string; name: string }>()
+        const addCandidateTable = (schema: string | null | undefined, name: string | null | undefined) => {
+          const tableName = (name ?? '').trim()
+          if (!tableName) return
+          const matched = sessionTables.find(
+            (t) =>
+              t.name.toLowerCase() === tableName.toLowerCase() &&
+              (!schema || t.schema.toLowerCase() === schema.toLowerCase()),
+          )
+          const resolvedSchema = matched?.schema ?? (schema?.trim() || defaultSchema)
+          const resolvedName = matched?.name ?? tableName
+          const key = `${resolvedSchema.toLowerCase()}.${resolvedName.toLowerCase()}`
+          if (!candidateTables.has(key)) {
+            candidateTables.set(key, { schema: resolvedSchema, name: resolvedName })
+          }
         }
+
+        if (browseTarget) {
+          addCandidateTable(browseTarget.schema, browseTarget.name)
+        }
+        for (const extracted of extractTablesFromSql(sql)) {
+          addCandidateTable(extracted.schema, extracted.name)
+        }
+        for (const set of resultSets) {
+          for (const col of set.columns ?? []) {
+            const colAny = col as { sourceSchema?: string; sourceTable?: string }
+            if (colAny.sourceTable) {
+              addCandidateTable(colAny.sourceSchema, colAny.sourceTable)
+            }
+          }
+        }
+
+        const fetchedTableKeys = new Set(candidateTables.keys())
+        if (candidateTables.size > 0) {
+          void Promise.all(
+            Array.from(candidateTables.values()).map((target) =>
+              api
+                .tableRelations(current.connectionId, activeDb, target.schema, target.name)
+                .then((rels) =>
+                  rels.map((rel) => ({
+                    ...rel,
+                    sourceSchema: target.schema,
+                    sourceTable: target.name,
+                  })),
+                )
+                .catch(() => []),
+            ),
+          ).then((lists) => {
+            if (editSourceRequestsRef.current[tabId] !== requestId) return
+            const merged = lists.flat()
+            if (merged.length > 0 || !browseTable) {
+              updateTab(current.connectionId, tabId, { relations: merged })
+            }
+          })
+        }
+
+        // Targeted for SQL Server: query sys.dm_exec_describe_first_result_set for column source
+        // metadata (MySQL already provides sourceSchema/sourceTable/sourceColumn in execute_sql).
         if (
-          tab &&
-          !source &&
-          !patch.editSource &&
+          driverType !== 'mysql' &&
+          !browseTable &&
+          !inferredTable &&
           result.resultSets.length === 1 &&
           (result.resultSets[0]?.columns?.length ?? 0) > 0
         ) {
-          void describeEditSource(
-            current.connectionId,
-            current.activeDatabase,
-            sql,
-            current.tables?.tables ?? [],
-            current.connection?.driverType,
-          )
-            .then((editSource) => {
-              if (editSource && editSourceRequestsRef.current[tabId] === requestId) {
-                updateTab(current.connectionId, tabId, (latest) =>
-                  latest.editSource ? {} : { editSource },
-                )
+          void describeResultColumns(current.connectionId, current.activeDatabase, sql)
+            .then((describedCols) => {
+              if (!describedCols?.length || editSourceRequestsRef.current[tabId] !== requestId) return
+
+              const editSource =
+                !source && !patch.editSource
+                  ? buildQueryEditSource({
+                      sql,
+                      columns: describedCols,
+                      tables: sessionTables,
+                      driverType,
+                    })
+                  : null
+
+              const extraTables = new Map<string, { schema: string; name: string }>()
+              for (const col of describedCols) {
+                if (!col.table) continue
+                const resolvedSchema = col.schema?.trim() || defaultSchema
+                const key = `${resolvedSchema.toLowerCase()}.${col.table.toLowerCase()}`
+                if (!fetchedTableKeys.has(key) && !extraTables.has(key)) {
+                  fetchedTableKeys.add(key)
+                  extraTables.set(key, { schema: resolvedSchema, name: col.table })
+                }
+              }
+
+              updateTab(current.connectionId, tabId, (latest) => {
+                const latestResult = latest.state?.result
+                if (!latestResult?.resultSets?.length) {
+                  return editSource && !latest.editSource ? { editSource } : {}
+                }
+                const firstSet = latestResult.resultSets[0]
+                const updatedColumns = firstSet.columns.map((col: any, idx: number) => {
+                  const meta =
+                    describedCols.length === firstSet.columns.length
+                      ? describedCols[idx]
+                      : describedCols.find((d) => d.name.toLowerCase() === String(col.name).toLowerCase())
+                  if (!meta || !meta.table || !meta.column) return col
+                  return {
+                    ...col,
+                    sourceSchema: meta.schema ?? defaultSchema,
+                    sourceTable: meta.table,
+                    sourceColumn: meta.column,
+                  }
+                })
+                const updatedResultSets = [
+                  { ...firstSet, columns: updatedColumns },
+                  ...latestResult.resultSets.slice(1),
+                ]
+                return {
+                  ...(editSource && !latest.editSource ? { editSource } : {}),
+                  state: {
+                    ...latest.state,
+                    result: { ...latestResult, resultSets: updatedResultSets },
+                  },
+                }
+              })
+
+              if (extraTables.size > 0) {
+                void Promise.all(
+                  Array.from(extraTables.values()).map((target) =>
+                    api
+                      .tableRelations(current.connectionId, activeDb, target.schema, target.name)
+                      .then((rels) =>
+                        rels.map((rel) => ({
+                          ...rel,
+                          sourceSchema: target.schema,
+                          sourceTable: target.name,
+                        })),
+                      )
+                      .catch(() => []),
+                  ),
+                ).then((lists) => {
+                  if (editSourceRequestsRef.current[tabId] !== requestId) return
+                  const extraRelations = lists.flat()
+                  if (!extraRelations.length) return
+                  updateTab(current.connectionId, tabId, (latest) => ({
+                    relations: [...(latest.relations ?? []), ...extraRelations],
+                  }))
+                })
               }
             })
             .catch(() => {})
@@ -273,7 +388,7 @@ export function useQueryExecution({
         })
       }
     },
-    [activeSession, describeEditSource, settings.estimateCountThreshold, showBanner, updateTab],
+    [activeSession, describeResultColumns, settings.estimateCountThreshold, showBanner, updateTab],
   )
 
   const runWithGuard = useCallback(

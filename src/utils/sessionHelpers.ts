@@ -221,7 +221,14 @@ export function browseSql(table: SidebarTable & { primaryKey?: string[] }, drive
 
 export function sessionTableFor(session: SessionData, schema: string, name: string): SidebarTable | null {
   const tables = session.tables?.tables ?? []
-  return tables.find((table: SidebarTable) => table.schema === schema && table.name === name) ?? null
+  const targetSchema = schema.toLowerCase()
+  const targetName = name.toLowerCase()
+  return (
+    tables.find(
+      (table: SidebarTable) =>
+        table.schema.toLowerCase() === targetSchema && table.name.toLowerCase() === targetName,
+    ) ?? null
+  )
 }
 
 export function relatedSql(relation: { referencedColumn: string; referencedSchema: string; referencedTable: string }, value: unknown, driverType?: string | null): string {
@@ -229,7 +236,7 @@ export function relatedSql(relation: { referencedColumn: string; referencedSchem
   const filter =
     value === null || value === undefined
       ? `${column} IS NULL`
-      : `${column} = ${sqlLiteral(value)}`
+      : `${column} = ${sqlLiteral(value, driverType)}`
   const schema = quoteIdentifier(relation.referencedSchema, driverType)
   const table = quoteIdentifier(relation.referencedTable, driverType)
   if (driverType === 'mysql') {

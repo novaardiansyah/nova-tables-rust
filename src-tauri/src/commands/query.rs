@@ -390,8 +390,14 @@ pub async fn describe_result(
     return Ok(json!({ "ok": true, "columns": [] }));
   }
 
+  let conn_id = connection_id.unwrap_or_default();
+  if connection_driver_type(&conn_id) == "mysql" {
+    // Targeted for MySQL: MySQL column source metadata is returned directly by execute_sql.
+    return Ok(json!({ "ok": true, "columns": [] }));
+  }
+
   let mut client = mssql::get_client_for_connection(
-    &connection_id.unwrap_or_default(),
+    &conn_id,
     database.as_deref(),
   )
   .await

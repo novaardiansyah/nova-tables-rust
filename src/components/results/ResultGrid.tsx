@@ -118,6 +118,9 @@ function editRange(active: { row: number; col: number }, bounds: GridBounds | nu
 export interface ResultColumn {
   name: string
   type?: string
+  sourceSchema?: string | null
+  sourceTable?: string | null
+  sourceColumn?: string | null
   [key: string]: unknown
 }
 
@@ -125,6 +128,8 @@ export interface ResultRelation {
   column: string
   referencedTable: string
   referencedColumn: string
+  sourceSchema?: string | null
+  sourceTable?: string | null
   [key: string]: unknown
 }
 
@@ -288,15 +293,43 @@ export default function ResultGrid({
   }
 
   const relationMap = useMemo(() => {
-    const map = new Map<string, ResultRelation>()
+    const byName = new Map<string, ResultRelation>()
+    const bySource = new Map<string, ResultRelation>()
+    const tablesWithRelations = new Set<string>()
     for (const relation of relations ?? []) {
-      map.set(String(relation.column).toLowerCase(), relation)
+      const colKey = String(relation.column).toLowerCase()
+      if (!byName.has(colKey)) {
+        byName.set(colKey, relation)
+      }
+      if (relation.sourceTable) {
+        const tableKey = String(relation.sourceTable).toLowerCase()
+        tablesWithRelations.add(tableKey)
+        if (relation.sourceSchema) {
+          bySource.set(`${String(relation.sourceSchema).toLowerCase()}.${tableKey}.${colKey}`, relation)
+        }
+        bySource.set(`${tableKey}.${colKey}`, relation)
+      }
     }
-    return map
+    return { byName, bySource, tablesWithRelations }
   }, [relations])
 
   const columnRelations = useMemo(
-    () => columns.map((column) => relationMap.get(String(column.name).toLowerCase()) ?? null),
+    () =>
+      columns.map((column) => {
+        const sourceTable = typeof column.sourceTable === 'string' ? column.sourceTable.toLowerCase() : ''
+        const sourceSchema = typeof column.sourceSchema === 'string' ? column.sourceSchema.toLowerCase() : ''
+        const sourceColumn = typeof column.sourceColumn === 'string' ? column.sourceColumn.toLowerCase() : ''
+        if (sourceTable && sourceColumn) {
+          if (sourceSchema) {
+            const exact = relationMap.bySource.get(`${sourceSchema}.${sourceTable}.${sourceColumn}`)
+            if (exact) return exact
+          }
+          const byTableCol = relationMap.bySource.get(`${sourceTable}.${sourceColumn}`)
+          if (byTableCol) return byTableCol
+          if (relationMap.tablesWithRelations.has(sourceTable)) return null
+        }
+        return relationMap.byName.get(String(column.name).toLowerCase()) ?? null
+      }),
     [columns, relationMap],
   )
 

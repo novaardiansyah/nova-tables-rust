@@ -379,14 +379,29 @@ pub async fn execute_sql(conn: &mut Conn, sql: &str) -> Result<Value, String> {
     // Targeted for MySQL: mysql_async only exposes result set column metadata through
     // `QueryResult::columns()` before rows are read, so it is captured here to keep headers
     // available for statements that succeed without returning any row.
+    // `schema_str()`, `org_table_str()`, and `org_name_str()` provide the original table and
+    // column names from the MySQL wire protocol for accurate FK mapping on JOINs and aliases.
     let mut current_columns: Option<Vec<Value>> = query_result.columns().map(|columns| {
         columns
             .iter()
             .map(|c| {
-                json!({
+                let mut obj = json!({
                     "name": c.name_str(),
                     "type": mysql_column_type_to_string(c.column_type()),
-                })
+                });
+                let org_table = c.org_table_str();
+                let org_name = c.org_name_str();
+                if !org_table.is_empty() && !org_name.is_empty() {
+                    if let Some(map) = obj.as_object_mut() {
+                        let org_schema = c.schema_str();
+                        if !org_schema.is_empty() {
+                            map.insert("sourceSchema".to_string(), Value::String(org_schema.to_string()));
+                        }
+                        map.insert("sourceTable".to_string(), Value::String(org_table.to_string()));
+                        map.insert("sourceColumn".to_string(), Value::String(org_name.to_string()));
+                    }
+                }
+                obj
             })
             .collect()
     });
@@ -911,17 +926,24 @@ pub async fn table_relations(
     schema: &str,
     table: &str,
 ) -> Result<Value, String> {
-    let db = database
-        .as_deref()
-        .filter(|value| !value.is_empty())
-        .unwrap_or(schema);
+    // Targeted for MySQL: schema corresponds to database name; prefer explicit non-dbo schema for cross-db queries.
+    let db = if !schema.is_empty() && schema != "dbo" {
+        schema
+    } else {
+        database
+            .as_deref()
+            .filter(|value| !value.is_empty())
+            .unwrap_or(schema)
+    };
+    let escaped_db = db.replace('\'', "''");
+    let escaped_table = table.replace('\'', "''");
     let query = format!(
         "SELECT k.COLUMN_NAME AS column_name,
                 k.REFERENCED_TABLE_SCHEMA AS referenced_schema,
                 k.REFERENCED_TABLE_NAME AS referenced_table,
                 k.REFERENCED_COLUMN_NAME AS referenced_column
          FROM information_schema.KEY_COLUMN_USAGE k
-         WHERE k.TABLE_SCHEMA = '{db}' AND k.TABLE_NAME = '{table}'
+         WHERE k.TABLE_SCHEMA = '{escaped_db}' AND k.TABLE_NAME = '{escaped_table}'
            AND k.REFERENCED_TABLE_NAME IS NOT NULL
          ORDER BY k.CONSTRAINT_NAME, k.ORDINAL_POSITION"
     );
