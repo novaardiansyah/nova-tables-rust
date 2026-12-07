@@ -75,6 +75,7 @@ export function useTableOperations({
   loadColumns,
 }: UseTableOperationsProps) {
   const [tablePrompt, setTablePrompt] = useState<TablePromptState | null>(null)
+  const [truncateTarget, setTruncateTarget] = useState<TableItem | null>(null)
   const [dropTarget, setDropTarget] = useState<TableItem | null>(null)
   const [tableBusy, setTableBusy] = useState(false)
   const [pinnedByConnection, setPinnedByConnection] = useState<Record<string, string[]>>({})
@@ -162,7 +163,7 @@ export function useTableOperations({
   )
 
   const handleTruncateTable = useCallback((table: TableItem) => {
-    setTablePrompt({ kind: 'truncate', table })
+    setTruncateTarget(table)
   }, [])
 
   const handleDropTable = useCallback((table: TableItem) => {
@@ -259,9 +260,35 @@ export function useTableOperations({
     }
   }, [activeSession, dropTarget, loadTables, loadColumns, patchSession, pinnedByConnection, showBanner])
 
+  const handleTruncateConfirm = useCallback(async () => {
+    const current = activeSession()
+    if (!current || !truncateTarget || !current.activeDatabase) return
+
+    setTableBusy(true)
+    try {
+      await api.runQuery({
+        connectionId: current.connectionId,
+        historyConnectionId: current.connection?.id ?? null,
+        database: current.activeDatabase,
+        sql: `TRUNCATE TABLE ${qualifiedName(truncateTarget, current.connection?.driverType ?? null)};`,
+      })
+      showBanner('success', `Truncated ${truncateTarget.name}.`)
+      patchSession(current.connectionId, { selectedTable: `${truncateTarget.schema}.${truncateTarget.name}` })
+      setTruncateTarget(null)
+      await loadTables(current.connectionId, current.activeDatabase)
+      await loadColumns(current.connectionId, current.activeDatabase)
+    } catch (error: any) {
+      showBanner('error', error.message)
+    } finally {
+      setTableBusy(false)
+    }
+  }, [activeSession, truncateTarget, loadTables, loadColumns, patchSession, showBanner])
+
   return {
     tablePrompt,
     setTablePrompt,
+    truncateTarget,
+    setTruncateTarget,
     dropTarget,
     setDropTarget,
     tableBusy,
@@ -272,6 +299,7 @@ export function useTableOperations({
     handleTruncateTable,
     handleDropTable,
     handleTablePromptConfirm,
+    handleTruncateConfirm,
     handleDropConfirm,
   }
 }

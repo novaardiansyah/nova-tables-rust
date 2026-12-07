@@ -387,6 +387,7 @@ export default function App() {
     Boolean(sessionManager.dialog) ||
     Boolean(sessionManager.connectionSettings) ||
     Boolean(tableOperations.tablePrompt) ||
+    Boolean(tableOperations.truncateTarget) ||
     Boolean(tableOperations.dropTarget) ||
     Boolean(sessionManager.deleteTarget) ||
     Boolean(sessionManager.databaseDrop) ||

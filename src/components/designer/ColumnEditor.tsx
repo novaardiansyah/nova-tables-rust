@@ -155,15 +155,15 @@ export default function ColumnEditor({
           <span className="text-[length:var(--app-text-11)] text-text-faint">{columns.length}</span>
         </div>
         <div className="flex items-center gap-2">
-          <div className="flex w-52 items-center gap-1.5 rounded-md border border-line bg-base px-2 py-1 focus-within:border-accent/70 focus-within:ring-2 focus-within:ring-accent/20">
-            <Icon name="search" size={12} className="shrink-0 text-text-faint" />
+          <div className="flex h-9 w-56 items-center gap-2 rounded-md border border-line-strong bg-base px-2.5 focus-within:border-accent/70 focus-within:ring-2 focus-within:ring-accent/20">
+            <Icon name="search" size={13} className="shrink-0 text-text-faint" />
             <input
               type="text"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search columns…"
               aria-label="Search columns"
-              className="w-full min-w-0 bg-transparent text-[length:var(--app-text-11)] text-text placeholder:text-text-muted outline-none"
+              className="w-full min-w-0 bg-transparent text-[length:var(--app-text-13)] text-text placeholder:text-text-muted outline-none"
             />
             {search ? (
               <button

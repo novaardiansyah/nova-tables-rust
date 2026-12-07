@@ -618,7 +618,7 @@ export default function ResultsPanel({
     if (canStructure) {
       items.push({
         id: 'structure',
-        label: 'Open Structure',
+        label: 'Design Table',
         onSelect: () => {
           const source = editSource?.tables[0]
           if (source && onOpenStructure) {

@@ -668,7 +668,7 @@ export default function Sidebar({
               },
               {
                 id: 'open-structure',
-                label: 'Open Structure',
+                label: 'Design Table',
                 onSelect: () => onOpenStructure(menu.table),
               },
               {
@@ -683,7 +683,7 @@ export default function Sidebar({
               },
               {
                 id: 'rename',
-                label: 'Rename',
+                label: 'Rename Table',
                 onSelect: () => onRenameTable(menu.table),
               },
               {
@@ -700,7 +700,7 @@ export default function Sidebar({
               },
               {
                 id: 'truncate',
-                label: 'Truncate',
+                label: 'Truncate Table',
                 onSelect: () => onTruncateTable(menu.table),
               },
               {

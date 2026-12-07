@@ -115,6 +115,9 @@ export default function AppDialogs({
     setTablePrompt,
     tableBusy,
     handleTablePromptConfirm,
+    truncateTarget,
+    setTruncateTarget,
+    handleTruncateConfirm,
     dropTarget,
     setDropTarget,
     handleDropConfirm,
@@ -386,21 +389,13 @@ export default function AppDialogs({
 
       <PromptDialog
         open={Boolean(tablePrompt)}
-        title={tablePrompt?.kind === 'rename' ? 'Rename table' : 'Truncate table'}
-        description={
-          tablePrompt?.kind === 'rename'
-            ? `Rename ${tablePrompt.table.schema}.${tablePrompt.table.name}.`
-            : `All rows in ${tablePrompt?.table.schema}.${tablePrompt?.table.name} will be removed. This cannot be undone.`
-        }
-        label={tablePrompt?.kind === 'rename' ? 'New name' : 'Table name'}
-        hint={
-          tablePrompt?.kind === 'rename'
-            ? null
-            : `Type "${tablePrompt?.table.name}" to confirm this action.`
-        }
-        confirmLabel={tableBusy ? 'Working…' : tablePrompt?.kind === 'rename' ? 'Rename' : 'Truncate'}
-        initialValue={tablePrompt?.kind === 'rename' ? tablePrompt.table.name : ''}
-        placeholder={tablePrompt?.kind === 'rename' ? tablePrompt.table.name : ''}
+        title="Rename Table"
+        description={tablePrompt ? `Rename ${tablePrompt.table.name}.` : ''}
+        label="New name"
+        hint={null}
+        confirmLabel={tableBusy ? 'Working…' : 'Rename'}
+        initialValue={tablePrompt?.table.name ?? ''}
+        placeholder={tablePrompt?.table.name ?? ''}
         busy={tableBusy}
         onCancel={() => setTablePrompt(null)}
         onConfirm={handleTablePromptConfirm}
@@ -434,11 +429,26 @@ export default function AppDialogs({
       />
 
       <ConfirmDialog
+        open={Boolean(truncateTarget)}
+        title="Truncate Table"
+        message={
+          truncateTarget
+            ? `All rows in “${truncateTarget.name}” will be removed. This cannot be undone.`
+            : ''
+        }
+        confirmLabel={tableBusy ? 'Truncating…' : 'Truncate Table'}
+        danger
+        busy={tableBusy}
+        onCancel={() => setTruncateTarget(null)}
+        onConfirm={handleTruncateConfirm}
+      />
+
+      <ConfirmDialog
         open={Boolean(dropTarget)}
-        title="Drop table"
+        title="Drop Table"
         message={
           dropTarget
-            ? `“${dropTarget.schema}.${dropTarget.name}” will be permanently dropped. This cannot be undone.`
+            ? `“${dropTarget.name}” will be permanently dropped. This cannot be undone.`
             : ''
         }
         confirmLabel={tableBusy ? 'Dropping…' : 'Drop Table'}
