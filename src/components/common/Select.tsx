@@ -30,6 +30,7 @@ export interface SelectProps {
   panelClassName?: string
   searchable?: boolean
   searchPlaceholder?: string
+  compact?: boolean
 }
 
 export default function Select({
@@ -46,6 +47,7 @@ export default function Select({
   panelClassName = 'w-64',
   searchable = false,
   searchPlaceholder = 'Search…',
+  compact = false,
 }: SelectProps) {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
@@ -56,6 +58,7 @@ export default function Select({
   const panelRef = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
+  const didInitialScrollRef = useRef(false)
 
   const updateCoords = useCallback(() => {
     if (!containerRef.current) return
@@ -86,6 +89,7 @@ export default function Select({
 
   useEffect(() => {
     if (!open) {
+      didInitialScrollRef.current = false
       setSearch('')
       setHighlightedIndex(0)
       return
@@ -145,6 +149,18 @@ export default function Select({
   useEffect(() => {
     setHighlightedIndex(0)
   }, [search])
+
+  useEffect(() => {
+    if (!open || !coords || didInitialScrollRef.current) return
+    didInitialScrollRef.current = true
+    const activeIdx = filtered.findIndex((option) => option.value === value)
+    if (activeIdx < 0) return
+    setHighlightedIndex(activeIdx)
+    requestAnimationFrame(() => {
+      const el = listRef.current?.children[activeIdx] as HTMLElement | undefined
+      el?.scrollIntoView?.({ block: 'center' })
+    })
+  }, [open, coords, filtered, value])
 
   useEffect(() => {
     if (!open || !searchable) return
@@ -239,7 +255,9 @@ export default function Select({
                   onChange(option.value)
                   setOpen(false)
                 }}
-                className={`flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-left text-[length:var(--app-text-12)] transition-colors ${
+                className={`flex w-full items-center justify-between gap-2 rounded px-2 text-left transition-colors ${
+                  compact ? 'py-1 text-[length:var(--app-text-11)]' : 'py-1.5 text-[length:var(--app-text-12)]'
+                } ${
                   isSelected
                     ? 'bg-accent/15 text-accent font-medium'
                     : isHighlighted
@@ -266,13 +284,15 @@ export default function Select({
           if (!open) updateCoords()
           setOpen((prev) => !prev)
         }}
-        className={`flex h-9 items-center gap-2 rounded-md border border-line-strong bg-base px-2.5 text-[length:var(--app-text-13)] text-text transition-colors hover:border-accent/70 disabled:pointer-events-none disabled:opacity-50 ${buttonWidthClass}`}
+        className={`flex items-center rounded-md border border-line-strong bg-base text-text transition-colors hover:border-accent/70 disabled:pointer-events-none disabled:opacity-50 ${
+          compact ? 'h-7 gap-1.5 px-2 text-[length:var(--app-text-11)]' : 'h-9 gap-2 px-2.5 text-[length:var(--app-text-13)]'
+        } ${buttonWidthClass}`}
       >
-        <Icon name={icon} size={13} className="shrink-0 text-text-muted" />
+        <Icon name={icon} size={compact ? 12 : 13} className="shrink-0 text-text-muted" />
         <span className="min-w-0 flex-1 truncate text-left">{current?.label ?? value ?? placeholder}</span>
         <Icon
           name="chevron-down"
-          size={13}
+          size={compact ? 12 : 13}
           className={`ml-auto shrink-0 text-text-muted transition-transform ${open ? 'rotate-180' : ''}`}
         />
       </button>

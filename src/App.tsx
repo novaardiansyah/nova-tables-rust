@@ -450,6 +450,12 @@ export default function App() {
     openConnectionScreen: sessionManager.openConnectionScreen,
     handleCloseActiveTab: tabManager.handleCloseActiveTab,
     handleNewTab: tabManager.handleNewTab,
+    handleNewWindow: () => {
+      void api.openNewWindow().catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : String(error)
+        showBanner('error', message)
+      })
+    },
     handleReRun: () => {
       if (session?.connectionId) {
         void sessionManager.handleRefreshDatabases(session.connectionId)
@@ -487,6 +493,17 @@ export default function App() {
           label: 'New Connection',
           shortcut: 'Ctrl+N',
           onSelect: () => sessionManager.setDialog({ mode: 'new' }),
+        },
+        {
+          id: 'new-window',
+          label: 'New Window',
+          shortcut: 'Ctrl+Shift+N',
+          onSelect: () => {
+            void api.openNewWindow().catch((error: unknown) => {
+              const message = error instanceof Error ? error.message : String(error)
+              showBanner('error', message)
+            })
+          },
         },
         {
           id: 'add-connection',

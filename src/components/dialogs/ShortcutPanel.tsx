@@ -17,6 +17,7 @@ const GROUPS: ShortcutGroup[] = [
     items: [
       { keys: ['Ctrl', 'W'], label: 'Close the active tab' },
       { keys: ['Ctrl', 'T'], label: 'Open a new query tab' },
+      { keys: ['Ctrl', 'Shift', 'N'], label: 'Open a new application window' },
       { keys: ['Ctrl', 'Tab'], label: 'Next tab' },
       { keys: ['Ctrl', 'Shift', 'Tab'], label: 'Previous tab' },
       { keys: ['Ctrl', '1…9'], label: 'Jump to tab by position' },

@@ -1,6 +1,26 @@
 use crate::os_integration::{OsIntegration, SystemInfo};
 use serde_json::{json, Value};
 
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static WINDOW_SEQ: AtomicU64 = AtomicU64::new(1);
+
+#[tauri::command]
+pub async fn open_new_window(app: tauri::AppHandle) -> Result<(), String> {
+    let seq = WINDOW_SEQ.fetch_add(1, Ordering::Relaxed);
+    let label = format!("window-{}", seq);
+
+    tauri::WebviewWindowBuilder::new(&app, label, tauri::WebviewUrl::App("index.html".into()))
+        .title("Nova Tables")
+        .inner_size(1280.0, 800.0)
+        .min_inner_size(900.0, 600.0)
+        .resizable(true)
+        .build()
+        .map_err(|e| e.to_string())?;
+
+    Ok(())
+}
+
 #[tauri::command]
 pub fn get_system_info() -> SystemInfo {
     OsIntegration::get_system_info()

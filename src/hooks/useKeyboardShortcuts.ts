@@ -13,6 +13,7 @@ export interface UseKeyboardShortcutsProps {
   openConnectionScreen: () => void
   handleCloseActiveTab: () => void
   handleNewTab: () => void
+  handleNewWindow?: () => void
   handleReRun: () => void
   handleCycleTab: (direction: number) => void
   handleSelectTabIndex: (index: number) => void
@@ -30,6 +31,7 @@ export function useKeyboardShortcuts({
   openConnectionScreen,
   handleCloseActiveTab,
   handleNewTab,
+  handleNewWindow,
   handleReRun,
   handleCycleTab,
   handleSelectTabIndex,
@@ -96,6 +98,12 @@ export function useKeyboardShortcuts({
       }
 
       if (isFormField) return
+
+      if (key === 'n' && event.shiftKey) {
+        event.preventDefault()
+        handleNewWindow?.()
+        return
+      }
 
       if (key === 'n' && !event.shiftKey) {
         if (inEditor) return

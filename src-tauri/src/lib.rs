@@ -12,6 +12,7 @@ pub fn run() {
       Ok(())
     })
     .invoke_handler(tauri::generate_handler![
+      commands::system::open_new_window,
       commands::system::get_system_info,
       commands::auth::start_oauth_listener,
       commands::auth::check_oauth_result,

@@ -89,13 +89,16 @@ export default function WorkspaceHeader({
   }))
 
   return (
-    <header className="flex h-12 shrink-0 items-center gap-3 border-b border-line bg-panel px-4">
+    <header className="flex h-10 shrink-0 items-center gap-2.5 border-b border-line bg-panel px-3">
       {session ? (
         <Select
           value={activeDatabase ?? ''}
           options={options}
           onChange={(val) => onSelectDatabase?.(String(val))}
           disabled={options.length === 0}
+          compact
+          buttonClassName="w-full max-w-[190px]"
+          panelClassName="w-56"
           searchable
           searchPlaceholder="Search database…"
         />

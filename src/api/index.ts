@@ -324,6 +324,10 @@ export const api = {
     }
   },
 
+  openNewWindow: async (): Promise<void> => {
+    await callCommand('open_new_window')
+  },
+
   loadSettings: async (): Promise<Record<string, unknown> | null> => {
     try {
       const res = await apiRequest<{ ok: boolean; value: Record<string, unknown> | null }>('/api/member/meta/settings', {
