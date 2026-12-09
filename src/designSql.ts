@@ -299,6 +299,24 @@ export function generateAlterTable(original: TableDesign | null | undefined, des
     statements.push(`ALTER TABLE ${table} DROP COLUMN ${quoteIdentifier(name, driver)};`)
   }
 
+  const alteredColumnSet = new Set<DesignColumn>(alteredColumns)
+  const columnsWithDefaultChange: { column: DesignColumn; previous: DesignColumn; isAltered: boolean; defaultChanged: boolean }[] = []
+
+  for (const column of design.columns ?? []) {
+    const previous = column.originalName ? originalColumns.get(column.originalName) : null
+    if (!previous) continue
+    const isAltered = alteredColumnSet.has(column)
+    const defaultChanged = (previous.defaultDefinition ?? null) !== (column.defaultDefinition ?? null)
+    if (!isAltered && !defaultChanged) continue
+
+    columnsWithDefaultChange.push({ column, previous, isAltered, defaultChanged })
+
+    if (driver !== 'mysql' && previous.defaultName) {
+      // SQL Server driver: DEFAULT constraints are bound objects; drop before ALTER COLUMN to prevent error 5074.
+      statements.push(`ALTER TABLE ${table} DROP CONSTRAINT ${quoteIdentifier(previous.defaultName, driver)};`)
+    }
+  }
+
   for (const rename of renamedColumns) {
     statements.push(
       `EXEC sp_rename N'${table.replace(/'/g, "''")}.${quoteIdentifier(rename.from, driver).replace(/'/g, "''")}', N'${rename.to.replace(/'/g, "''")}', 'COLUMN';`,
@@ -313,20 +331,28 @@ export function generateAlterTable(original: TableDesign | null | undefined, des
     statements.push(`ALTER TABLE ${table} ADD ${columnAdd(column, driver)};`)
   }
 
-  for (const column of design.columns ?? []) {
-    const previous = column.originalName ? originalColumns.get(column.originalName) : null
-    if (!previous) continue
-    if ((previous.defaultDefinition ?? null) === (column.defaultDefinition ?? null)) continue
+  for (const { column, previous, isAltered, defaultChanged } of columnsWithDefaultChange) {
+    if (driver === 'mysql') {
+      // MySQL driver: column defaults are altered via SET DEFAULT / DROP DEFAULT rather than named constraints.
+      if (!defaultChanged) continue
+      if (column.defaultDefinition) {
+        statements.push(
+          `ALTER TABLE ${table} ALTER COLUMN ${quoteIdentifier(column.name, driver)} SET DEFAULT ${column.defaultDefinition};`,
+        )
+      } else {
+        statements.push(`ALTER TABLE ${table} ALTER COLUMN ${quoteIdentifier(column.name, driver)} DROP DEFAULT;`)
+      }
+      continue
+    }
 
-    if (previous.defaultName) {
-      statements.push(`ALTER TABLE ${table} DROP CONSTRAINT ${quoteIdentifier(previous.defaultName, driver)};`)
-    }
-    if (column.defaultDefinition) {
-      const name = previous.defaultName ?? `DF_${design.table}_${column.name}`.slice(0, 128)
-      statements.push(
-        `ALTER TABLE ${table} ADD CONSTRAINT ${quoteIdentifier(name, driver)} DEFAULT ${column.defaultDefinition} FOR ${quoteIdentifier(column.name, driver)};`,
-      )
-    }
+    // SQL Server driver: re-bind DEFAULT constraint after ALTER COLUMN if a default is still defined.
+    const shouldRebind = defaultChanged || (isAltered && Boolean(previous.defaultName))
+    if (!shouldRebind || !column.defaultDefinition) continue
+
+    const name = previous.defaultName ?? `DF_${design.table}_${column.name}`.slice(0, 128)
+    statements.push(
+      `ALTER TABLE ${table} ADD CONSTRAINT ${quoteIdentifier(name, driver)} DEFAULT ${column.defaultDefinition} FOR ${quoteIdentifier(column.name, driver)};`,
+    )
   }
 
   if (primaryChanged && (design.primaryKey ?? []).length) {
