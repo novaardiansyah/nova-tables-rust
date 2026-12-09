@@ -3,8 +3,8 @@ import { api } from '@/api'
 import ContextMenu, { ContextMenuItem } from '@/components/common/ContextMenu'
 import Icon, { BrandMark, Spinner } from '@/components/common/Icon'
 
-export const SIDEBAR_DEFAULT_WIDTH = 272
-const SIDEBAR_MIN_WIDTH = 200
+export const SIDEBAR_DEFAULT_WIDTH = 288
+const SIDEBAR_MIN_WIDTH = 220
 const SIDEBAR_MAX_WIDTH = 560
 
 export interface SidebarTable {
@@ -137,7 +137,6 @@ export default function Sidebar({
   canManageUsers = true,
   onReorderSessions,
 }: SidebarProps) {
-  const [expanded, setExpanded] = useState(true)
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({})
   const [menu, setMenu] = useState<MenuState>(null)
   const [filter, setFilter] = useState('')
@@ -150,7 +149,7 @@ export default function Sidebar({
       event.preventDefault()
 
       const startX = event.clientX
-      const startWidth = width
+      const startWidth = Math.max(width, SIDEBAR_MIN_WIDTH)
       const move = (moveEvent: PointerEvent) => {
         const next = Math.min(
           Math.max(startWidth + (moveEvent.clientX - startX), SIDEBAR_MIN_WIDTH),
@@ -368,7 +367,7 @@ export default function Sidebar({
     )
   }
 
-  const renderSession = (item: SidebarSessionItem) => {
+  const renderConnectionItem = (item: SidebarSessionItem, index: number) => {
     const isActive = item.connectionId === activeConnectionId
 
     const isDragging = dragSessionId === item.connectionId
@@ -426,82 +425,45 @@ export default function Sidebar({
     }
 
     return (
-      <div key={item.connectionId} className="mb-1">
-        <div
-          draggable
-          onContextMenu={(event) => handleConnectionContextMenu(event, item)}
-          onDragStart={handleSessionDragStart}
-          onDragOver={handleSessionDragOver}
-          onDrop={handleSessionDrop}
-          onDragEnd={handleSessionDragEnd}
-          className={`group relative flex items-center gap-1.5 rounded-md pr-1 ${
-            isActive ? 'bg-accent-soft' : 'hover:bg-tint/[0.03]'
-          } ${isDragging ? 'cursor-grabbing opacity-40' : 'cursor-grab active:cursor-grabbing'}`}
+      <div
+        key={item.connectionId}
+        draggable
+        onContextMenu={(event) => handleConnectionContextMenu(event, item)}
+        onDragStart={handleSessionDragStart}
+        onDragOver={handleSessionDragOver}
+        onDrop={handleSessionDrop}
+        onDragEnd={handleSessionDragEnd}
+        className={`relative flex justify-center ${
+          isDragging ? 'cursor-grabbing opacity-40' : 'cursor-grab active:cursor-grabbing'
+        }`}
+      >
+        {dropIndicator('before') ? <span className="pointer-events-none absolute -top-1 left-0.5 right-0.5 h-[2px] rounded-full bg-accent" /> : null}
+        {dropIndicator('after') ? <span className="pointer-events-none absolute -bottom-1 left-0.5 right-0.5 h-[2px] rounded-full bg-accent" /> : null}
+        <button
+          type="button"
+          onClick={() => {
+            if (!isActive) onActivateSession(item.connectionId)
+          }}
+          aria-label={item.connection.name}
+          className={`relative flex h-8 w-8 items-center justify-center rounded-md border text-[length:var(--app-text-12)] font-semibold tabular-nums transition-colors ${
+            isActive
+              ? 'border-accent/50 bg-accent-soft text-text-strong'
+              : 'border-line bg-elevated/40 text-text-muted hover:border-line-strong hover:bg-tint/[0.06] hover:text-text'
+          }`}
         >
-          {dropIndicator('before') ? <span className="pointer-events-none absolute -top-0.5 left-0 right-0 h-[2px] rounded-full bg-accent" /> : null}
-          {dropIndicator('after') ? <span className="pointer-events-none absolute -bottom-0.5 left-0 right-0 h-[2px] rounded-full bg-accent" /> : null}
-          <button
-            type="button"
-            onClick={() => (isActive ? setExpanded((value) => !value) : onActivateSession(item.connectionId))}
-            className="flex min-w-0 flex-1 items-center gap-1.5 py-1.5 pl-1.5 text-left"
-            title={isActive ? `Collapse ${item.connection.name}` : `Switch to ${item.connection.name}`}
-          >
-            <span
-              className={`h-[7px] w-[7px] shrink-0 rounded-full ${
-                isActive ? 'bg-success shadow-[0_0_6px_rgba(52,211,153,0.6)]' : 'bg-line-strong'
-              }`}
-            />
-            <span className="min-w-0 flex-1">
-              <span
-                className={`block truncate text-[length:var(--app-text-12)] font-medium ${
-                  isActive ? 'text-text-strong' : 'text-text-soft'
-                }`}
-              >
-                {item.connection.name}
-              </span>
-              <span className="block truncate text-[length:var(--app-text-10)] leading-[calc(var(--app-text-12)+4px)] text-text-muted">
-                {item.connection.host}:{item.connection.port}
-                {item.activeDatabase ? ` · ${item.activeDatabase}` : ''}
-              </span>
-            </span>
-          </button>
-        </div>
-
-        {isActive ? (
-          expanded ? (
-            <div className="mt-0.5 space-y-px pl-3">
-              <div className="sticky top-0 z-10 -ml-3 -mr-2 bg-panel pl-3 pr-2 pt-1 pb-1">
-                <div className="flex items-center gap-1.5 rounded-md border border-line bg-base px-2 py-[5px] focus-within:border-accent/70 focus-within:ring-2 focus-within:ring-accent/20">
-                  <Icon name="search" size={12} className="shrink-0 text-text-faint" />
-                  <input
-                    type="text"
-                    value={filter}
-                    onChange={(event) => setFilter(event.target.value)}
-                    placeholder="Search here.."
-                    aria-label="Search here.."
-                    className="w-full min-w-0 bg-transparent text-[length:var(--app-text-12)] text-text placeholder:text-text-muted"
-                  />
-                  {filter ? (
-                    <button
-                      type="button"
-                      className="icon-btn h-4 w-4 text-text-faint hover:text-text"
-                      title="Clear Filter"
-                      aria-label="Clear Filter"
-                      onClick={() => setFilter('')}
-                    >
-                      <Icon name="x" size={11} />
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-              {renderGroup(item, 'tables')}
-              {renderGroup(item, 'modules')}
-            </div>
-          ) : null
-        ) : null}
+          <span>{index + 1}</span>
+          <span
+            className={`absolute top-1 right-1 h-[5px] w-[5px] rounded-full ${
+              isActive ? 'bg-success shadow-[0_0_5px_rgba(52,211,153,0.7)]' : 'bg-line-strong'
+            }`}
+          />
+        </button>
       </div>
     )
   }
+
+  const activeSession =
+    sessions.find((item) => item.connectionId === activeConnectionId) ?? sessions[0] ?? null
 
   const renderPanel = (toggleAction: { icon: string; title: string; onClick: () => void }) => (
     <>
@@ -519,17 +481,65 @@ export default function Sidebar({
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-2 pb-3">
-        {sessions.length === 0 ? (
+      {sessions.length === 0 ? (
+        <div className="flex-1 overflow-y-auto px-2 pb-3">
           <div className="mx-1 mt-2 rounded-lg border border-dashed border-line-strong px-3 py-6 text-center">
             <Icon name="server" size={18} className="mx-auto mb-2 text-text-faint" />
             <p className="text-[length:var(--app-text-12)] text-text-muted">No connection open</p>
             <p className="mt-1 text-[length:var(--app-text-11)] text-text-faint">Pick one to browse its databases.</p>
           </div>
-        ) : (
-          sessions.map(renderSession)
-        )}
-      </div>
+        </div>
+      ) : (
+        <div className="flex min-h-0 flex-1">
+          <div className="flex w-11 shrink-0 flex-col items-center gap-1.5 overflow-y-auto border-r border-line bg-base/40 px-1.5 py-2">
+            {sessions.map(renderConnectionItem)}
+          </div>
+
+          <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+            {activeSession ? (
+              <>
+                <div className="shrink-0 px-2 pt-2 pb-1">
+                  <div className="mb-1.5 px-0.5">
+                    <div className="truncate text-[length:var(--app-text-11)] font-semibold text-text-strong">
+                      {activeSession.connection.name}
+                    </div>
+                    <div className="truncate text-[length:var(--app-text-10)] text-text-muted">
+                      {activeSession.connection.host}:{activeSession.connection.port}
+                      {activeSession.activeDatabase ? ` · ${activeSession.activeDatabase}` : ''}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 rounded-md border border-line bg-base px-2 py-[5px] focus-within:border-accent/70 focus-within:ring-2 focus-within:ring-accent/20">
+                    <Icon name="search" size={12} className="shrink-0 text-text-faint" />
+                    <input
+                      type="text"
+                      value={filter}
+                      onChange={(event) => setFilter(event.target.value)}
+                      placeholder="Search here.."
+                      aria-label="Search here.."
+                      className="w-full min-w-0 bg-transparent text-[length:var(--app-text-12)] text-text placeholder:text-text-muted"
+                    />
+                    {filter ? (
+                      <button
+                        type="button"
+                        className="icon-btn h-4 w-4 text-text-faint hover:text-text"
+                        title="Clear Filter"
+                        aria-label="Clear Filter"
+                        onClick={() => setFilter('')}
+                      >
+                        <Icon name="x" size={11} />
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+                <div className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-3">
+                  {renderGroup(activeSession, 'tables')}
+                  {renderGroup(activeSession, 'modules')}
+                </div>
+              </>
+            ) : null}
+          </div>
+        </div>
+      )}
 
       <div className="flex h-8 shrink-0 items-center justify-between border-t border-line px-4 text-[length:var(--app-text-10)] text-text-faint">
         <a
@@ -735,8 +745,10 @@ export default function Sidebar({
     )
   }
 
+  const effectiveWidth = Math.max(width, SIDEBAR_MIN_WIDTH)
+
   return (
-    <aside style={{ width }} className="relative flex shrink-0 flex-col border-r border-line bg-panel">
+    <aside style={{ width: effectiveWidth }} className="relative flex shrink-0 flex-col border-r border-line bg-panel">
       {renderPanel({
         icon: 'panel-left',
         title: 'Collapse Sidebar',
