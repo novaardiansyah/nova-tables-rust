@@ -20,6 +20,7 @@ import CreateDatabaseDialog from '@/components/dialogs/CreateDatabaseDialog'
 import DropDatabaseDialog from '@/components/dialogs/DropDatabaseDialog'
 import DatabaseSwitchDialog from '@/components/dialogs/DatabaseSwitchDialog'
 import DatabaseUsersDialog from '@/components/dialogs/DatabaseUsersDialog'
+import AutoReconnectDialog from '@/components/dialogs/AutoReconnectDialog'
 import { Settings, normalizeSettings } from '@/settings'
 import { api } from '@/api'
 import { BannerType } from '@/components/common/Banner'
@@ -90,6 +91,9 @@ export default function AppDialogs({
     setDeleteTarget,
     deleting,
     handleDeleteConfirm,
+    autoReconnectTarget,
+    handleAutoReconnectConfirm,
+    handleAutoReconnectCancel,
   } = sessionManager
 
   const {
@@ -300,6 +304,13 @@ export default function AppDialogs({
 
   return (
     <>
+      <AutoReconnectDialog
+        open={Boolean(autoReconnectTarget)}
+        connection={autoReconnectTarget}
+        onCancel={handleAutoReconnectCancel}
+        onConfirm={handleAutoReconnectConfirm}
+      />
+
       <ShortcutPanel open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} session={session} />
 
       <SettingsDialog

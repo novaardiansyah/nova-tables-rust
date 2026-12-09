@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, MutableRefObject } from 'react'
 import { api, DatabaseInfo, getAuthToken } from '@/api'
+import { ConnectionModel } from '@/api/types'
 import { SessionData, SessionTab, createTab, createSession, pickDatabase, starterSql, queryTitle, EMPTY_TABLES, EMPTY_COLUMNS, EMPTY_MODULES } from '@/utils/sessionHelpers'
 import { ConnectionDialogConnection, ConnectionDialogMode } from '@/components/connections/ConnectionDialog'
 import { Settings, applySettings } from '@/settings'
@@ -36,6 +37,8 @@ export function useSessionManager({
   const [connectingId, setConnectingId] = useState<string | null>(null)
   const connectingIdRef = useRef<string | null>(null)
   const cancelConnectionRef = useRef<Set<string>>(new Set())
+  const [autoReconnectTarget, setAutoReconnectTarget] = useState<ConnectionModel | null>(null)
+  const autoReconnectPromptedRef = useRef(false)
   const [dialog, setDialog] = useState<{ mode: ConnectionDialogMode; connection?: ConnectionDialogConnection | null; notice?: string | null } | null>(null)
   const [connectionSettings, setConnectionSettings] = useState<{
     connectionId: string
@@ -969,6 +972,45 @@ export function useSessionManager({
     [],
   )
 
+  const handleAutoReconnectCancel = useCallback(() => {
+    setAutoReconnectTarget(null)
+  }, [])
+
+  const handleAutoReconnectConfirm = useCallback(() => {
+    const target = autoReconnectTarget
+    setAutoReconnectTarget(null)
+    if (target) {
+      void handleConnect(target)
+    }
+  }, [autoReconnectTarget, handleConnect])
+
+  useEffect(() => {
+    if (loadingConnections || connections.length === 0 || autoReconnectPromptedRef.current) return
+    if (Object.keys(sessionsRef.current).length > 0 || connectingIdRef.current || screen !== 'connections') {
+      autoReconnectPromptedRef.current = true
+      return
+    }
+
+    const marked = connections.find((c) => c.isRecent === true)
+    const byLastId = lastConnectedId ? connections.find((c) => c.id === lastConnectedId) : null
+    const byTimestamp = connections
+      .filter((c) => Boolean(c.lastConnectedAt))
+      .sort((a, b) => new Date(b.lastConnectedAt!).getTime() - new Date(a.lastConnectedAt!).getTime())[0]
+    const recent = marked || byLastId || byTimestamp || null
+
+    if (recent) {
+      autoReconnectPromptedRef.current = true
+      setAutoReconnectTarget(recent)
+    }
+  }, [loadingConnections, connections, lastConnectedId, screen])
+
+  useEffect(() => {
+    if (!autoReconnectTarget) return
+    if (connectingId || Object.keys(sessions).length > 0 || screen !== 'connections') {
+      setAutoReconnectTarget(null)
+    }
+  }, [autoReconnectTarget, connectingId, sessions, screen])
+
   return {
     connections,
     folders,
@@ -1030,5 +1072,8 @@ export function useSessionManager({
     handleReloadConnections,
     handleNewConnectionInFolder,
     handleCancelConnection,
+    autoReconnectTarget,
+    handleAutoReconnectConfirm,
+    handleAutoReconnectCancel,
   }
 }

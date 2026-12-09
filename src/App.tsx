@@ -384,6 +384,7 @@ export default function App() {
   )
 
   const hasDialog =
+    Boolean(sessionManager.autoReconnectTarget) ||
     Boolean(sessionManager.dialog) ||
     Boolean(sessionManager.connectionSettings) ||
     Boolean(tableOperations.tablePrompt) ||
