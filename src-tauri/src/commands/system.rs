@@ -15,6 +15,7 @@ pub async fn open_new_window(app: tauri::AppHandle) -> Result<(), String> {
         .inner_size(1280.0, 800.0)
         .min_inner_size(900.0, 600.0)
         .resizable(true)
+        .disable_drag_drop_handler()
         .build()
         .map_err(|e| e.to_string())?;
 
