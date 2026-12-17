@@ -483,6 +483,7 @@ export default function WorkspaceView({
         rows={activeResultData?.rows ?? []}
         columnTypes={activeResultData?.columnTypes ?? []}
         rowIndexes={activeResultData?.rowIndexes ?? []}
+        selectedRowCount={activeResultData?.selectedRowCount}
         onCellChange={handleCellChange}
         driverType={session?.connection?.driverType ?? null}
         timezone={session.timezone}
