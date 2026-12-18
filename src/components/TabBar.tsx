@@ -1,5 +1,6 @@
 import React from 'react'
 import Icon, { Spinner } from '@/components/common/Icon'
+import ContextMenu, { ContextMenuItem } from '@/components/common/ContextMenu'
 
 export interface TabItemState {
   status: 'idle' | 'running' | 'success' | 'error' | string
@@ -11,6 +12,7 @@ export interface TabItem {
   title: string
   state: TabItemState
   kind?: string
+  pinned?: boolean
   savedQueryId?: string | null
   [key: string]: unknown
 }
@@ -21,6 +23,7 @@ export interface TabBarProps {
   canSave?: boolean
   onSelect: (tabId: string) => void
   onClose: (tabId: string) => void
+  onTogglePin?: (tabId: string) => void
   onNewTab: () => void
   onReorderTabs?: (fromIndex: number, toIndex: number) => void
   onSaveQuery?: () => void
@@ -37,6 +40,7 @@ export default function TabBar({
   canSave = false,
   onSelect,
   onClose,
+  onTogglePin,
   onNewTab,
   onReorderTabs,
   onSaveQuery,
@@ -51,6 +55,26 @@ export default function TabBar({
     index: number
     position: 'before' | 'after'
   } | null>(null)
+  const [tabMenu, setTabMenu] = React.useState<{ x: number; y: number; tab: TabItem } | null>(null)
+
+  const menuItems = React.useMemo<ContextMenuItem[]>(() => {
+    if (!tabMenu) return []
+    const items: ContextMenuItem[] = [
+      {
+        id: 'close-tab',
+        label: tabMenu.tab.pinned ? 'Unpin Tab' : 'Close Tab',
+        onSelect: () => onClose(tabMenu.tab.id),
+      },
+    ]
+    if (onTogglePin && !tabMenu.tab.pinned) {
+      items.push({
+        id: 'pin-tab',
+        label: 'Pin Tab',
+        onSelect: () => onTogglePin(tabMenu.tab.id),
+      })
+    }
+    return items.sort((a, b) => a.label.localeCompare(b.label))
+  }, [onClose, onTogglePin, tabMenu])
 
   return (
     <div className="flex h-9 shrink-0 items-stretch border-b border-line bg-panel">
@@ -66,6 +90,11 @@ export default function TabBar({
             <div
               key={tab.id}
               draggable
+              onContextMenu={(event) => {
+                event.preventDefault()
+                event.stopPropagation()
+                setTabMenu({ x: event.clientX, y: event.clientY, tab })
+              }}
               onDragStart={(event) => {
                 event.dataTransfer.setData('text/plain', String(index))
                 event.dataTransfer.effectAllowed = 'move'
@@ -153,6 +182,25 @@ export default function TabBar({
                   <Icon name="bookmark" size={9} className="shrink-0 text-accent/70" />
                 ) : null}
               </button>
+              {onTogglePin ? (
+                <button
+                  type="button"
+                  draggable={false}
+                  aria-label={tab.pinned ? 'Unpin tab' : 'Pin tab'}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onTogglePin(tab.id)
+                  }}
+                  className={`icon-btn h-5 w-5 shrink-0 ${
+                    tab.pinned
+                      ? 'text-accent opacity-90 hover:opacity-100'
+                      : 'opacity-0 group-hover:opacity-60 hover:opacity-100'
+                  }`}
+                >
+                  <Icon name="pin" size={11} />
+                </button>
+              ) : null}
               <button
                 type="button"
                 draggable={false}
@@ -231,6 +279,15 @@ export default function TabBar({
           </button>
         ) : null}
       </div>
+
+      {tabMenu ? (
+        <ContextMenu
+          x={tabMenu.x}
+          y={tabMenu.y}
+          items={menuItems}
+          onClose={() => setTabMenu(null)}
+        />
+      ) : null}
     </div>
   )
 }

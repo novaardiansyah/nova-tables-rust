@@ -58,6 +58,7 @@ export interface SessionTab {
   kind: 'query' | 'design' | 'erd'
   title: string
   sql: string
+  pinned?: boolean
   savedQueryId?: string | null
   savedQueryName?: string | null
   savedQueryDatabase?: string | null
@@ -110,6 +111,7 @@ export function createTab(id: string, title: string, sql: string, editSource: Ed
     kind: 'query',
     title,
     sql,
+    pinned: false,
     savedQueryId: savedQuery?.id ?? null,
     savedQueryName: savedQuery?.name ?? null,
     savedQueryDatabase: (savedQuery?.databaseName ?? savedQuery?.database) ?? null,

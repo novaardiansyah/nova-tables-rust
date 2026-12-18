@@ -751,6 +751,8 @@ export default function App() {
         databaseUsers={databaseUsers}
         savedQueries={savedQueries}
         queryHistory={queryHistory}
+        duplicateTabRequest={tabManager.duplicateTabRequest}
+        onResolveDuplicateTab={tabManager.handleResolveDuplicateTab}
         configTransfer={configTransfer}
         setConfigTransfer={setConfigTransfer}
         onNotify={showBanner}

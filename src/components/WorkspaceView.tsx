@@ -73,6 +73,7 @@ export default function WorkspaceView({
   const {
     handleSelectTab,
     handleCloseTab,
+    handleTogglePin: handleToggleTabPin,
     handleNewTab,
     handleSelectSet,
     handleReorderTabs,
@@ -329,6 +330,7 @@ export default function WorkspaceView({
           canSave={Boolean(session.activeDatabase && activeTab?.kind === 'query')}
           onSelect={handleSelectTab}
           onClose={handleCloseTab}
+          onTogglePin={handleToggleTabPin}
           onNewTab={handleNewTab}
           onReorderTabs={handleReorderTabs}
           onSaveQuery={savedQueries.handleSaveQuery}

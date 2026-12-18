@@ -13,6 +13,7 @@ export interface PersistedTab {
   id: string
   title: string
   sql: string
+  pinned?: boolean
   savedQueryId: string | null
   savedQueryName: string | null
   savedQueryDatabase: string | null
@@ -62,6 +63,7 @@ function normalizeTab(input: unknown): PersistedTab | null {
     id,
     title: typeof source.title === 'string' && source.title ? source.title : 'Query',
     sql: typeof source.sql === 'string' ? source.sql : '',
+    pinned: source.pinned === true,
     savedQueryId: typeof source.savedQueryId === 'string' ? source.savedQueryId : null,
     savedQueryName: typeof source.savedQueryName === 'string' ? source.savedQueryName : null,
     savedQueryDatabase: typeof source.savedQueryDatabase === 'string' ? source.savedQueryDatabase : null,
@@ -148,6 +150,7 @@ export function workspaceTabsFromSession(
       id: tab.id,
       title: tab.title,
       sql: tab.id === session.activeTabId && liveSql !== null ? liveSql : tab.sql,
+      pinned: tab.pinned === true,
       savedQueryId: tab.savedQueryId ?? null,
       savedQueryName: tab.savedQueryName ?? null,
       savedQueryDatabase: tab.savedQueryDatabase ?? session.activeDatabase ?? null,
@@ -165,6 +168,7 @@ export function workspaceTabsFromSession(
 export function tabsFromPersisted(input: PersistedSessionTabs): SessionTab[] {
   return input.tabs.map((tab) => ({
     ...createTab(tab.id, tab.title, tab.sql),
+    pinned: tab.pinned === true,
     savedQueryId: tab.savedQueryId,
     savedQueryName: tab.savedQueryName,
     savedQueryDatabase: tab.savedQueryDatabase,

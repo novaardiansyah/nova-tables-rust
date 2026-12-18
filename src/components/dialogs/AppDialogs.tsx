@@ -19,6 +19,7 @@ import ConfirmDialog from '@/components/common/ConfirmDialog'
 import CreateDatabaseDialog from '@/components/dialogs/CreateDatabaseDialog'
 import DropDatabaseDialog from '@/components/dialogs/DropDatabaseDialog'
 import DatabaseSwitchDialog from '@/components/dialogs/DatabaseSwitchDialog'
+import DuplicateTabDialog from '@/components/dialogs/DuplicateTabDialog'
 import DatabaseUsersDialog from '@/components/dialogs/DatabaseUsersDialog'
 import AutoReconnectDialog from '@/components/dialogs/AutoReconnectDialog'
 import { Settings, normalizeSettings } from '@/settings'
@@ -43,6 +44,8 @@ export interface AppDialogsProps {
   databaseUsers: any
   savedQueries: any
   queryHistory: any
+  duplicateTabRequest?: { title: string } | null
+  onResolveDuplicateTab?: (action: 'overwrite' | 'new' | 'cancel') => void
   configTransfer: ConfigTransferMode | null
   setConfigTransfer: (mode: ConfigTransferMode | null) => void
   onNotify?: (type: BannerType, message: string) => void
@@ -64,6 +67,8 @@ export default function AppDialogs({
   databaseUsers,
   savedQueries,
   queryHistory,
+  duplicateTabRequest,
+  onResolveDuplicateTab,
   configTransfer,
   setConfigTransfer,
   onNotify,
@@ -578,6 +583,14 @@ export default function AppDialogs({
         onCancel={() => setDatabaseSwitch(null)}
         onCloseAllTabs={() => void handleDatabaseSwitchConfirm('close')}
         onKeepOpenTabs={() => void handleDatabaseSwitchConfirm('keep')}
+      />
+
+      <DuplicateTabDialog
+        open={Boolean(duplicateTabRequest)}
+        tabTitle={duplicateTabRequest?.title ?? ''}
+        onCancel={() => onResolveDuplicateTab?.('cancel')}
+        onOverwrite={() => onResolveDuplicateTab?.('overwrite')}
+        onOpenNew={() => onResolveDuplicateTab?.('new')}
       />
     </>
   )

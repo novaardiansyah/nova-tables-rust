@@ -7,12 +7,13 @@ import { buildEditSource } from '@/edits'
 import { TableDesign } from '@/designSql'
 import { quoteIdentifier, csvRecords, jsonRecords } from '@/resultFormats'
 import { ExportDataPayload } from '@/components/results/ResultsPanel'
+import { OpenTabOptions } from '@/hooks/useTabManager'
 
 export interface UseTableBrowserProps {
   activeSession: () => SessionData | null
   patchSession: (connectionId: string, patch: Partial<SessionData>) => void
   updateTab: (connectionId: string, tabId: string, patch: Partial<SessionTab> | ((tab: SessionTab) => Partial<SessionTab>)) => void
-  openTab: (connectionId: string, title: string, sql: string, editSource?: any | null) => string
+  openTab: (connectionId: string, title: string, sql: string, editSource?: any | null, savedQuery?: any | null, options?: OpenTabOptions) => string
   execute: (sql: string, tabId: string, browseTable?: { schema: string; name: string; primaryKey?: string[] } | null) => void
   loadTables: (connectionId: string, database: string) => Promise<void>
   loadColumns: (connectionId: string, database: string) => Promise<void>
@@ -86,14 +87,17 @@ export function useTableBrowser({
         relation.referencedTable,
       )
       const editSource = table ? buildEditSource(table, sql, driverType) : null
-      const tabId = openTab(current.connectionId, relation.referencedTable, sql, editSource)
-      patchSession(current.connectionId, {
-        selectedTable: `${relation.referencedSchema}.${relation.referencedTable}`,
-      })
-      execute(sql, tabId)
-      loadRelations(tabId, {
-        schema: relation.referencedSchema,
-        name: relation.referencedTable,
+      openTab(current.connectionId, relation.referencedTable, sql, editSource, null, {
+        onOpened: (tabId) => {
+          patchSession(current.connectionId, {
+            selectedTable: `${relation.referencedSchema}.${relation.referencedTable}`,
+          })
+          execute(sql, tabId)
+          loadRelations(tabId, {
+            schema: relation.referencedSchema,
+            name: relation.referencedTable,
+          })
+        },
       })
     },
     [activeSession, execute, loadRelations, openTab, patchSession],
@@ -106,10 +110,13 @@ export function useTableBrowser({
       const driverType = current.connection?.driverType
       const sql = browseSql(table, driverType)
       const editSource = buildEditSource(table, sql, driverType)
-      const tabId = openTab(current.connectionId, table.name, sql, editSource)
-      patchSession(current.connectionId, { selectedTable: `${table.schema}.${table.name}` })
-      execute(sql, tabId, table)
-      loadRelations(tabId, table)
+      openTab(current.connectionId, table.name, sql, editSource, null, {
+        onOpened: (tabId) => {
+          patchSession(current.connectionId, { selectedTable: `${table.schema}.${table.name}` })
+          execute(sql, tabId, table)
+          loadRelations(tabId, table)
+        },
+      })
     },
     [activeSession, execute, loadRelations, openTab, patchSession],
   )
@@ -139,34 +146,37 @@ export function useTableBrowser({
         const driverType = current.connection?.driverType ?? null
         const sql = browseSql(table, driverType)
         const editSource = buildEditSource(table, sql, driverType)
-        const tabId = openTab(current.connectionId, table.name, sql, editSource)
-        patchSession(current.connectionId, { selectedTable: `${table.schema}.${table.name}` })
-        updateTab(current.connectionId, tabId, {
-          state: {
-            status: 'success',
-            result: {
-              ok: true,
-              resultSets: [
-                {
-                  columns: summary.columns.map((name) => ({ name })),
-                  rows: [],
-                  rowCount: 0,
+        openTab(current.connectionId, table.name, sql, editSource, null, {
+          onOpened: (tabId) => {
+            patchSession(current.connectionId, { selectedTable: `${table.schema}.${table.name}` })
+            updateTab(current.connectionId, tabId, {
+              state: {
+                status: 'success',
+                result: {
+                  ok: true,
+                  resultSets: [
+                    {
+                      columns: summary.columns.map((name) => ({ name })),
+                      rows: [],
+                      rowCount: 0,
+                    },
+                  ],
+                  messages: [],
+                  rowsAffected: [],
+                  elapsedMs: 0,
                 },
-              ],
-              messages: [],
-              rowsAffected: [],
-              elapsedMs: 0,
-            },
-            error: null,
+                error: null,
+              },
+              activeSet: 0,
+              relations: [],
+              edits: {},
+              deletingRows: [],
+              creatingRows: [],
+              lastExecutedSql: sql,
+            })
+            onNewRow(tabId)
           },
-          activeSet: 0,
-          relations: [],
-          edits: {},
-          deletingRows: [],
-          creatingRows: [],
-          lastExecutedSql: sql,
         })
-        onNewRow(tabId)
       } catch (error: any) {
         showBanner('error', error.message)
       }
