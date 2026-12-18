@@ -83,7 +83,7 @@ export function useWorkspaceLayout() {
   const jsonPanelVisible = !jsonPanelCollapsed
   const jsonText = useMemo(
     () =>
-      jsonPanelVisible && activeResultData
+      jsonPanelVisible && activeResultData && activeResultData.rows.length > 0
         ? jsonRecords(
             activeResultData.columnNames,
             activeResultData.rows,

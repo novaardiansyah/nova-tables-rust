@@ -5,6 +5,7 @@ import { ResultGridSkeleton } from '@/components/common/Skeletons'
 import ContextMenu, { ContextMenuItem } from '@/components/common/ContextMenu'
 import FilterDialog from '@/components/results/FilterDialog'
 import ResultGrid, { GridSelection, ResultColumn, ResultRelation } from '@/components/results/ResultGrid'
+import { MAX_PREVIEW_RECORDS } from '@/components/results/JsonPanel'
 import ValueInspectorDialog, { InspectorTarget } from '@/components/results/ValueInspectorDialog'
 import ExecutionPlanView from '@/components/results/ExecutionPlanView'
 import { CompletedState, ErrorState, IdleState, MessageList } from '@/components/results/ResultPanelStates'
@@ -73,6 +74,7 @@ export interface ActiveDataPayload {
   label: string
   rowIndexes?: number[]
   columnTypes?: (string | null)[]
+  selectedRowCount?: number
 }
 
 export interface ResultsPanelProps {
@@ -363,6 +365,26 @@ export default function ResultsPanel({
     [activeResultSet, allRows, columnNames, onExport, tabTitle],
   )
 
+  const wholeRowSelection = Boolean(
+    selectionBounds &&
+      activeResultSet &&
+      selectionBounds.colStart === 0 &&
+      selectionBounds.colEnd === activeResultSet.columns.length - 1,
+  )
+  const selectionMatrix = wholeRowSelection ? selectionRows : selectionCells
+  const selectionColumnNames = wholeRowSelection ? columnNames : selectedColumns
+  const selectionLabel = wholeRowSelection ? 'rows' : 'cells'
+
+  const selectedColumnTypes = useMemo(() => {
+    if (!activeResultSet) return []
+    const cols = wholeRowSelection
+      ? (activeResultSet.columns ?? [])
+      : !selectionBounds
+        ? []
+        : (activeResultSet.columns ?? []).slice(selectionBounds.colStart, selectionBounds.colEnd + 1)
+    return cols.map((col) => (col.type ? String(col.type) : null))
+  }, [activeResultSet, selectionBounds, wholeRowSelection])
+
   useEffect(() => {
     if (!activeResultSet || !selectionBounds || selectedRowIndices.length === 0) {
       onActiveDataChange?.(null)
@@ -379,16 +401,25 @@ export default function ResultsPanel({
           ? `Rows ${selectionBounds.rowStart + 1}–${selectionBounds.rowEnd + 1}`
           : `${selectedRowIndices.length} rows`
 
-    const columnTypes = (activeResultSet.columns ?? []).map((col) => (col.type ? String(col.type) : null))
+    const exceedsPreviewLimit = selectedRowIndices.length > MAX_PREVIEW_RECORDS
 
     onActiveDataChange?.({
-      columnNames,
-      rows: selectionRows,
+      columnNames: selectionColumnNames,
+      rows: exceedsPreviewLimit ? [] : selectionMatrix,
       label,
-      rowIndexes: selectedRowIndices,
-      columnTypes,
+      rowIndexes: exceedsPreviewLimit ? [] : selectedRowIndices,
+      columnTypes: selectedColumnTypes,
+      selectedRowCount: selectedRowIndices.length,
     })
-  }, [activeResultSet, columnNames, onActiveDataChange, selectedRowIndices, selectionBounds, selectionRows])
+  }, [
+    activeResultSet,
+    onActiveDataChange,
+    selectedColumnTypes,
+    selectedRowIndices,
+    selectionBounds,
+    selectionColumnNames,
+    selectionMatrix,
+  ])
 
   const copy = useCallback(
     (payload: string, message?: string) => {
@@ -418,16 +449,6 @@ export default function ResultsPanel({
     const source = editSource?.tables[0]
     return source ? { schema: source.schema, name: source.table } : null
   }, [editSource])
-
-  const wholeRowSelection = Boolean(
-    selectionBounds &&
-      activeResultSet &&
-      selectionBounds.colStart === 0 &&
-      selectionBounds.colEnd === activeResultSet.columns.length - 1,
-  )
-  const selectionMatrix = wholeRowSelection ? selectionRows : selectionCells
-  const selectionColumnNames = wholeRowSelection ? columnNames : selectedColumns
-  const selectionLabel = wholeRowSelection ? 'rows' : 'cells'
 
   const openInspector = useCallback((columnIndex: number, row: number) => {
     const col = activeResultSet?.columns?.[columnIndex] ?? undefined

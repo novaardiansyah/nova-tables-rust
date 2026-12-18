@@ -4,6 +4,7 @@ import JsonView from '@/components/results/JsonView'
 import FormViewer from '@/components/results/FormViewer'
 
 export const JSON_PANEL_DEFAULT_WIDTH = 360
+export const MAX_PREVIEW_RECORDS = 10
 const JSON_PANEL_MIN_WIDTH = 240
 const JSON_PANEL_MAX_WIDTH = 800
 
@@ -20,6 +21,7 @@ export interface JsonPanelProps {
   rows?: unknown[][]
   columnTypes?: (string | null)[]
   rowIndexes?: number[]
+  selectedRowCount?: number
   onCellChange?: (row: number, columnName: string, nextValue: unknown, prevValue: unknown) => void
   driverType?: string | null
   timezone?: string
@@ -40,6 +42,7 @@ export default function JsonPanel({
   rows = [],
   columnTypes = [],
   rowIndexes = [],
+  selectedRowCount,
   onCellChange,
   driverType,
   timezone,
@@ -47,6 +50,8 @@ export default function JsonPanel({
   onCopyText,
 }: JsonPanelProps) {
   const [panelView, setPanelView] = useState<'json' | 'form'>('json')
+  const effectiveRowCount = selectedRowCount ?? rows.length
+  const exceedsPreviewLimit = effectiveRowCount > MAX_PREVIEW_RECORDS
 
   const handleResizePointerDown = useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
@@ -108,7 +113,7 @@ export default function JsonPanel({
             Form
           </button>
         </div>
-        {onCopyJson ? (
+        {onCopyJson && !exceedsPreviewLimit ? (
           <button
             type="button"
             className="icon-btn h-6 w-6"
@@ -130,7 +135,17 @@ export default function JsonPanel({
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        {panelView === 'form' ? (
+        {exceedsPreviewLimit ? (
+          <div className="flex flex-1 flex-col items-center justify-center gap-1.5 px-4 text-center">
+            <Icon name="info" size={20} className="text-text-faint" />
+            <p className="text-[length:var(--app-text-12)] font-medium text-text-soft">
+              Preview limited to {MAX_PREVIEW_RECORDS} records
+            </p>
+            <p className="text-[length:var(--app-text-11)] text-text-faint">
+              {effectiveRowCount} records selected. Maximum preview data is {MAX_PREVIEW_RECORDS} records.
+            </p>
+          </div>
+        ) : panelView === 'form' ? (
           <FormViewer
             columns={columns}
             rows={rows}
