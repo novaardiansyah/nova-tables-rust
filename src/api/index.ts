@@ -320,7 +320,7 @@ export const api = {
     const res = await callCommand<{ version?: string }>('get_system_info')
     return {
       name: 'Nova Tables',
-      version: res?.version || '2.3.3',
+      version: res?.version || '2.3.4',
     }
   },
 
