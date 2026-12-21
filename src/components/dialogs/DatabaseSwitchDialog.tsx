@@ -6,8 +6,8 @@ export interface DatabaseSwitchDialogProps {
   fromDatabase: string | null
   toDatabase: string
   onCancel: () => void
-  onCloseAllTabs: () => void
-  onKeepOpenTabs: () => void
+  onOpenInCurrentConnection: () => void
+  onOpenAsNewConnection: () => void
 }
 
 export default function DatabaseSwitchDialog({
@@ -15,8 +15,8 @@ export default function DatabaseSwitchDialog({
   fromDatabase,
   toDatabase,
   onCancel,
-  onCloseAllTabs,
-  onKeepOpenTabs,
+  onOpenInCurrentConnection,
+  onOpenAsNewConnection,
 }: DatabaseSwitchDialogProps) {
   useEffect(() => {
     if (!open) return
@@ -38,7 +38,7 @@ export default function DatabaseSwitchDialog({
     >
       <div
         onClick={(event) => event.stopPropagation()}
-        className="w-full max-w-md animate-fade-in rounded-xl border border-line-strong bg-surface shadow-2xl shadow-black/70"
+        className="w-full max-w-lg animate-fade-in rounded-xl border border-line-strong bg-surface shadow-2xl shadow-black/70"
       >
         <div className="flex items-start gap-3 p-5">
           <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
@@ -50,15 +50,15 @@ export default function DatabaseSwitchDialog({
             </h2>
             <p className="mt-1 whitespace-pre-wrap break-words text-[length:var(--app-text-12)] leading-[calc(var(--app-text-12)+8px)] text-text-soft">
               {fromDatabase
-                ? `Switching from “${fromDatabase}” to “${toDatabase}”. Choose how to handle your open query tabs:`
-                : `Switching to “${toDatabase}”. Choose how to handle your open query tabs:`}
+                ? `Switching from “${fromDatabase}” to “${toDatabase}”. Choose how to open “${toDatabase}”:`
+                : `Choose how to open “${toDatabase}”:`}
             </p>
             <ul className="mt-2.5 space-y-1.5 text-[length:var(--app-text-12)] leading-[calc(var(--app-text-12)+6px)] text-text-soft">
               <li>
-                <span className="font-medium text-text-strong">Close All Tabs:</span> Close all open tabs and load tabs saved for “{toDatabase}”.
+                <span className="font-medium text-text-strong">This Connection:</span> Close all open tabs in this connection, switch to “{toDatabase}”, and load its saved tabs.
               </li>
               <li>
-                <span className="font-medium text-text-strong">Keep Open Tabs:</span> Keep your open tabs, save them to “{toDatabase}”, and load any tabs previously saved there.
+                <span className="font-medium text-text-strong">New Connection:</span> Keep this connection open and open “{toDatabase}” as a new connection.
               </li>
             </ul>
           </div>
@@ -68,11 +68,11 @@ export default function DatabaseSwitchDialog({
           <button type="button" className="btn-soft" onClick={onCancel}>
             Cancel
           </button>
-          <button type="button" className="btn-danger" onClick={onCloseAllTabs}>
-            Close All Tabs
+          <button type="button" className="btn-soft" onClick={onOpenInCurrentConnection}>
+            This Connection
           </button>
-          <button type="button" className="btn-primary" onClick={onKeepOpenTabs}>
-            Keep Open Tabs
+          <button type="button" className="btn-primary" onClick={onOpenAsNewConnection}>
+            New Connection
           </button>
         </div>
       </div>

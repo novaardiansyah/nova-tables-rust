@@ -581,8 +581,8 @@ export default function AppDialogs({
         fromDatabase={databaseSwitch?.fromDatabase ?? null}
         toDatabase={databaseSwitch?.toDatabase ?? ''}
         onCancel={() => setDatabaseSwitch(null)}
-        onCloseAllTabs={() => void handleDatabaseSwitchConfirm('close')}
-        onKeepOpenTabs={() => void handleDatabaseSwitchConfirm('keep')}
+        onOpenInCurrentConnection={() => void handleDatabaseSwitchConfirm('current')}
+        onOpenAsNewConnection={() => void handleDatabaseSwitchConfirm('new-connection')}
       />
 
       <DuplicateTabDialog

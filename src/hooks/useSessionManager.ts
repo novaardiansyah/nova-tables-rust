@@ -326,7 +326,7 @@ export function useSessionManager({
   }, [])
 
   const handleConnect = useCallback(
-    async (connection: any) => {
+    async (connection: any, preferredDatabase?: string) => {
       syncActiveSql()
       sessionSeqRef.current += 1
       const sessionId = `${connection.id}:${sessionSeqRef.current}`
@@ -335,7 +335,11 @@ export function useSessionManager({
       connectingIdRef.current = connection.id
       setConnectingId(connection.id)
       try {
-        const result = await api.connect({ ...connection, sessionId })
+        const result = await api.connect({
+          ...connection,
+          database: preferredDatabase ?? connection.database,
+          sessionId,
+        })
         if (cancelConnectionRef.current.has(connection.id)) {
           cancelConnectionRef.current.delete(connection.id)
           try {
@@ -343,7 +347,10 @@ export function useSessionManager({
           } catch {}
           return
         }
-        const database = pickDatabase(result.databases, result.database)
+        const database =
+          preferredDatabase && result.databases.some((db: { name: string }) => db.name === preferredDatabase)
+            ? preferredDatabase
+            : pickDatabase(result.databases, result.database)
 
         void api.setLastConnectedId(connection.id).catch(() => {})
         setLastConnectedId(connection.id)
@@ -426,7 +433,7 @@ export function useSessionManager({
   )
 
   const handleDatabaseSwitchConfirm = useCallback(
-    async (mode: 'close' | 'keep') => {
+    async (mode: 'current' | 'new-connection') => {
       const pending = databaseSwitch
       if (!pending) return
       setDatabaseSwitch(null)
@@ -435,6 +442,12 @@ export function useSessionManager({
       if (!current) return
 
       const { connectionId, savedConnectionId, fromDatabase, toDatabase } = pending
+
+      if (mode === 'new-connection') {
+        await handleConnect({ ...current.connection, database: toDatabase }, toDatabase)
+        return
+      }
+
       const liveSql = sqlRef.current
       const syncedTabs = current.tabs.map((tab) =>
         tab.id === current.activeTabId ? { ...tab, sql: liveSql } : tab,
@@ -460,53 +473,21 @@ export function useSessionManager({
       let nextTabs: SessionTab[]
       let nextActiveTabId: string
 
-      if (mode === 'close') {
-        if (restoredTargetTabs.length > 0) {
-          nextTabs = restoredTargetTabs
-          nextActiveTabId =
-            targetPersisted && restoredTargetTabs.some((tab) => tab.id === targetPersisted.activeTabId)
-              ? targetPersisted.activeTabId
-              : restoredTargetTabs[0].id
-        } else {
-          tabIdRef.current += 1
-          const freshTab = createTab(
-            `tab-${tabIdRef.current}`,
-            queryTitle(1),
-            starterSql(current.connection?.driverType),
-          )
-          nextTabs = [freshTab]
-          nextActiveTabId = freshTab.id
-        }
+      if (restoredTargetTabs.length > 0) {
+        nextTabs = restoredTargetTabs
+        nextActiveTabId =
+          targetPersisted && restoredTargetTabs.some((tab) => tab.id === targetPersisted.activeTabId)
+            ? targetPersisted.activeTabId
+            : restoredTargetTabs[0].id
       } else {
-        const detachedTabs = syncedTabs.map((tab) => ({
-          ...tab,
-          savedQueryId: null,
-          savedQueryName: null,
-          savedQueryDatabase: null,
-        }))
-        const existingIds = new Set(detachedTabs.map((tab) => tab.id))
-        const mergedTargetTabs = restoredTargetTabs.map((tab) => {
-          if (!existingIds.has(tab.id)) {
-            existingIds.add(tab.id)
-            return tab
-          }
-          tabIdRef.current += 1
-          const nextId = `tab-${tabIdRef.current}`
-          existingIds.add(nextId)
-          return { ...tab, id: nextId }
-        })
-        nextTabs = [...detachedTabs, ...mergedTargetTabs]
-        nextActiveTabId = detachedTabs.some((tab) => tab.id === current.activeTabId)
-          ? current.activeTabId
-          : nextTabs[0].id
-
-        if (savedConnectionId) {
-          const toPersisted = workspaceTabsFromSession(
-            { ...current, tabs: nextTabs, activeTabId: nextActiveTabId },
-            null,
-          )
-          savePersistedTabs?.(savedConnectionId, toDatabase, toPersisted)
-        }
+        tabIdRef.current += 1
+        const freshTab = createTab(
+          `tab-${tabIdRef.current}`,
+          queryTitle(1),
+          starterSql(current.connection?.driverType),
+        )
+        nextTabs = [freshTab]
+        nextActiveTabId = freshTab.id
       }
 
       patchSession(connectionId, {
@@ -538,6 +519,7 @@ export function useSessionManager({
     [
       databaseSwitch,
       getPersistedTabs,
+      handleConnect,
       loadColumns,
       loadModules,
       loadTables,
